@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     externalVideoInput?.addEventListener("change", event => {
         const selectedFiles = Array.from(event.target.files || []);
-        const supportedExtensions = /\\.(mp4|webm|mov)$/i;
+        const supportedExtensions = /\.(mp4|webm|mov)$/i;
         const supportedMimeTypes = ["video/mp4", "video/webm", "video/quicktime"];
 
         const videoFiles = selectedFiles
