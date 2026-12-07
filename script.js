@@ -74,6 +74,44 @@ document.addEventListener("DOMContentLoaded", () => {
 
     });
 
+    // Import finished videos from external creation tools into the main timeline.
+    const externalVideoInput = document.getElementById("externalVideoInput");
+    const externalImportStatus = document.getElementById("externalImportStatus");
+
+    externalVideoInput?.addEventListener("change", event => {
+        const selectedFiles = Array.from(event.target.files || []);
+        const supportedExtensions = /\\.(mp4|webm|mov)$/i;
+        const supportedMimeTypes = ["video/mp4", "video/webm", "video/quicktime"];
+
+        const videoFiles = selectedFiles
+            .filter(file => supportedMimeTypes.includes(file.type) || supportedExtensions.test(file.name))
+            .map(file => {
+                if (file.type.startsWith("video/")) return file;
+                const extension = file.name.split(".").pop().toLowerCase();
+                const mime = extension === "webm" ? "video/webm"
+                    : extension === "mov" ? "video/quicktime" : "video/mp4";
+                return new File([file], file.name, { type: mime, lastModified: file.lastModified });
+            });
+
+        if (!videoFiles.length) {
+            if (externalImportStatus) externalImportStatus.textContent = "ما تلقى حتى فيديو صالح. اختار MP4 أو WebM أو MOV.";
+            event.target.value = "";
+            return;
+        }
+
+        const imported = window.addStudioFiles(videoFiles);
+        if (externalImportStatus) {
+            externalImportStatus.textContent = imported.length
+                ? "تم استيراد " + imported.length + " فيديو بنجاح. المقاطع واجدة دابا للمونتاج التلقائي."
+                : "ما قدرناش نستورد الملفات المختارة.";
+        }
+
+        if (imported.length) {
+            document.getElementById("timelineTracks")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        event.target.value = "";
+    });
+
     document.getElementById("addMoreClips")
         ?.addEventListener("click", () => mediaInput?.click());
 
