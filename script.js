@@ -74,6 +74,78 @@ document.addEventListener("DOMContentLoaded", () => {
 
     });
 
+    // Import finished videos from external creation tools into the main timeline.
+    const externalVideoInput = document.getElementById("externalVideoInput");
+    const externalImportStatus = document.getElementById("externalImportStatus");
+
+    function readImportedVideoDuration(file) {
+        return new Promise(resolve => {
+            const video = document.createElement("video");
+            const url = URL.createObjectURL(file);
+            let settled = false;
+
+            const finish = duration => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeout);
+                video.removeAttribute("src");
+                video.load();
+                URL.revokeObjectURL(url);
+                resolve(Number.isFinite(duration) && duration > 0 ? duration : 0);
+            };
+
+            const timeout = setTimeout(() => finish(0), 15000);
+            video.preload = "metadata";
+            video.addEventListener("loadedmetadata", () => finish(video.duration), { once: true });
+            video.addEventListener("error", () => finish(0), { once: true });
+            video.src = url;
+        });
+    }
+
+    externalVideoInput?.addEventListener("change", async event => {
+        const selectedFiles = Array.from(event.target.files || []);
+        const supportedExtensions = /\.(mp4|webm|mov)$/i;
+        const supportedMimeTypes = ["video/mp4", "video/webm", "video/quicktime"];
+
+        const videoFiles = selectedFiles
+            .filter(file => supportedMimeTypes.includes(file.type) || supportedExtensions.test(file.name))
+            .map(file => {
+                if (file.type.startsWith("video/")) return file;
+                const extension = file.name.split(".").pop().toLowerCase();
+                const mime = extension === "webm" ? "video/webm"
+                    : extension === "mov" ? "video/quicktime" : "video/mp4";
+                return new File([file], file.name, { type: mime, lastModified: file.lastModified });
+            });
+
+        if (!videoFiles.length) {
+            if (externalImportStatus) externalImportStatus.textContent = "ما تلقى حتى فيديو صالح. اختار MP4 أو WebM أو MOV.";
+            event.target.value = "";
+            return;
+        }
+
+        if (externalImportStatus) externalImportStatus.textContent = "كنقرا معلومات الفيديوهات قبل تجهيز المونتاج...";
+        const durations = await Promise.all(videoFiles.map(readImportedVideoDuration));
+        const imported = window.addStudioFiles(videoFiles, durations);
+
+        if (imported.length) {
+            const montageButton = document.getElementById("smartAutoMontage");
+            const montageSection = document.getElementById("smart-montage");
+
+            if (durations.every(duration => duration > 0) && montageButton && !montageButton.disabled) {
+                if (externalImportStatus) externalImportStatus.textContent = "تم استيراد " + imported.length + " فيديو. بدأ المونتاج التلقائي؛ خليك فصفحة التصدير حتى يسالي.";
+                montageSection?.scrollIntoView({ behavior: "smooth", block: "center" });
+                montageButton.click();
+            } else {
+                if (externalImportStatus) externalImportStatus.textContent = "تم استيراد " + imported.length + " فيديو إلى Timeline. راجع المقاطع واضغط على «ابدأ المونتاج التلقائي»؛ تعذر التحقق من مدة ملف واحد على الأقل.";
+                document.getElementById("timelineTracks")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+        } else if (externalImportStatus) {
+            externalImportStatus.textContent = "ما قدرناش نستورد الملفات المختارة.";
+        }
+
+        event.target.value = "";
+    });;
+
     document.getElementById("addMoreClips")
         ?.addEventListener("click", () => mediaInput?.click());
 
@@ -125,6 +197,65 @@ document.addEventListener("DOMContentLoaded", () => {
 
         renderTimeline();
 
+    }
+
+    // =====================================
+    // IMPORT GENERATED CHARACTER VIDEOS
+    // =====================================
+
+    // Shared import API for locally generated media and automation tools.
+    window.addStudioFiles = function (files, durations = []) {
+        const before = clips.length;
+        addFiles(Array.from(files || []));
+        const added = clips.slice(before);
+
+        added.forEach((clip, index) => {
+            const duration = Number(durations[index]);
+            if (Number.isFinite(duration) && duration > 0) {
+                clip.duration = duration;
+            }
+        });
+
+        if (added.length) {
+            selectClip(added[added.length - 1].id);
+        }
+
+        return added.map(clip => ({
+            id: clip.id,
+            file: clip.file,
+            url: clip.url,
+            duration: clip.duration
+        }));
+    };
+
+    // The character studio dispatches this event after a successful WebM export.
+    window.addEventListener("aivsp:video-ready", event => {
+        const detail = event.detail || {};
+        const blob = detail.blob;
+
+        if (!(blob instanceof Blob) || blob.size === 0) {
+            console.warn("Character export event contained no usable video.");
+            return;
+        }
+
+        const fileName = typeof detail.name === "string" && detail.name.trim()
+            ? detail.name.trim()
+            : "SMAILLY-CHARACTER-ANIMATION.webm";
+        const file = new File([blob], fileName, {
+            type: blob.type || "video/webm",
+            lastModified: Date.now()
+        });
+
+        const imported = window.addStudioFiles([file]);
+        if (imported.length) {
+            openStudioSection("editor");
+            sayCharacterImportReady(fileName);
+        }
+    });
+
+    function sayCharacterImportReady(fileName) {
+        console.info("Character animation imported into the main timeline:", fileName);
+        if (mediaInfo) mediaInfo.textContent = "تمت إضافة حركة الشخصية إلى Timeline: " + fileName;
     }
 
     // =====================================
