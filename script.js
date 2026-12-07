@@ -78,7 +78,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const externalVideoInput = document.getElementById("externalVideoInput");
     const externalImportStatus = document.getElementById("externalImportStatus");
 
-    externalVideoInput?.addEventListener("change", event => {
+    function readImportedVideoDuration(file) {
+        return new Promise(resolve => {
+            const video = document.createElement("video");
+            const url = URL.createObjectURL(file);
+            let settled = false;
+
+            const finish = duration => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeout);
+                video.removeAttribute("src");
+                video.load();
+                URL.revokeObjectURL(url);
+                resolve(Number.isFinite(duration) && duration > 0 ? duration : 0);
+            };
+
+            const timeout = setTimeout(() => finish(0), 15000);
+            video.preload = "metadata";
+            video.addEventListener("loadedmetadata", () => finish(video.duration), { once: true });
+            video.addEventListener("error", () => finish(0), { once: true });
+            video.src = url;
+        });
+    }
+
+    externalVideoInput?.addEventListener("change", async event => {
         const selectedFiles = Array.from(event.target.files || []);
         const supportedExtensions = /\.(mp4|webm|mov)$/i;
         const supportedMimeTypes = ["video/mp4", "video/webm", "video/quicktime"];
@@ -99,18 +123,28 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const imported = window.addStudioFiles(videoFiles);
-        if (externalImportStatus) {
-            externalImportStatus.textContent = imported.length
-                ? "تم استيراد " + imported.length + " فيديو بنجاح. المقاطع واجدة دابا للمونتاج التلقائي."
-                : "ما قدرناش نستورد الملفات المختارة.";
-        }
+        if (externalImportStatus) externalImportStatus.textContent = "كنقرا معلومات الفيديوهات قبل تجهيز المونتاج...";
+        const durations = await Promise.all(videoFiles.map(readImportedVideoDuration));
+        const imported = window.addStudioFiles(videoFiles, durations);
 
         if (imported.length) {
-            document.getElementById("timelineTracks")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            const montageButton = document.getElementById("smartAutoMontage");
+            const montageSection = document.getElementById("smart-montage");
+
+            if (durations.every(duration => duration > 0) && montageButton && !montageButton.disabled) {
+                if (externalImportStatus) externalImportStatus.textContent = "تم استيراد " + imported.length + " فيديو. بدأ المونتاج التلقائي؛ خليك فصفحة التصدير حتى يسالي.";
+                montageSection?.scrollIntoView({ behavior: "smooth", block: "center" });
+                montageButton.click();
+            } else {
+                if (externalImportStatus) externalImportStatus.textContent = "تم استيراد " + imported.length + " فيديو إلى Timeline. راجع المقاطع واضغط على «ابدأ المونتاج التلقائي»؛ تعذر التحقق من مدة ملف واحد على الأقل.";
+                document.getElementById("timelineTracks")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+        } else if (externalImportStatus) {
+            externalImportStatus.textContent = "ما قدرناش نستورد الملفات المختارة.";
         }
+
         event.target.value = "";
-    });
+    });;
 
     document.getElementById("addMoreClips")
         ?.addEventListener("click", () => mediaInput?.click());
