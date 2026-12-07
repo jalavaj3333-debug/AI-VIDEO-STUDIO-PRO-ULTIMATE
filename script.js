@@ -128,6 +128,65 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // =====================================
+    // IMPORT GENERATED CHARACTER VIDEOS
+    // =====================================
+
+    // Shared import API for locally generated media and automation tools.
+    window.addStudioFiles = function (files, durations = []) {
+        const before = clips.length;
+        addFiles(Array.from(files || []));
+        const added = clips.slice(before);
+
+        added.forEach((clip, index) => {
+            const duration = Number(durations[index]);
+            if (Number.isFinite(duration) && duration > 0) {
+                clip.duration = duration;
+            }
+        });
+
+        if (added.length) {
+            selectClip(added[added.length - 1].id);
+        }
+
+        return added.map(clip => ({
+            id: clip.id,
+            file: clip.file,
+            url: clip.url,
+            duration: clip.duration
+        }));
+    };
+
+    // The character studio dispatches this event after a successful WebM export.
+    window.addEventListener("aivsp:video-ready", event => {
+        const detail = event.detail || {};
+        const blob = detail.blob;
+
+        if (!(blob instanceof Blob) || blob.size === 0) {
+            console.warn("Character export event contained no usable video.");
+            return;
+        }
+
+        const fileName = typeof detail.name === "string" && detail.name.trim()
+            ? detail.name.trim()
+            : "SMAILLY-CHARACTER-ANIMATION.webm";
+        const file = new File([blob], fileName, {
+            type: blob.type || "video/webm",
+            lastModified: Date.now()
+        });
+
+        const imported = window.addStudioFiles([file]);
+        if (imported.length) {
+            openStudioSection("editor");
+            sayCharacterImportReady(fileName);
+        }
+    });
+
+    function sayCharacterImportReady(fileName) {
+        console.info("Character animation imported into the main timeline:", fileName);
+        if (mediaInfo) mediaInfo.textContent = "تمت إضافة حركة الشخصية إلى Timeline: " + fileName;
+    }
+
+    // =====================================
     // READ VIDEO DURATION
     // =====================================
 
