@@ -147,8 +147,11 @@
 
                     <div class="timeline-toolbar">
                         <button id="addMoreClips">＋ إضافة مقاطع</button>
+                        <label class="audio-track-add" for="externalVideoInput">＋ استيراد فيديو خارجي</label>
+                        <input id="externalVideoInput" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" multiple hidden>
                         <button id="clearTimeline">حذف الكل</button>
                     </div>
+                    <p id="externalImportStatus" class="workspace-voiceover-status" aria-live="polite">استورد فيديوهات من أدوات خارجية، وستظهر مباشرة في Timeline.</p>
 
                     <div id="timelineTracks" class="timeline-tracks">
                         <p class="timeline-empty">أضف فيديوهات لبدء المونتاج.</p>
