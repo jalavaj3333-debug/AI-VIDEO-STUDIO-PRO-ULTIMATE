@@ -76,19 +76,19 @@
 
     function buildPrompt(description, number, settings) {
         return [
-            `Scene ${number}: ${description}.`,
+            `Google Flow video prompt — Scene ${number}.`,
+            `Visual action: ${description}.`,
             `Scene type: ${scene.value}.`,
-            `Character and object motion: ${motion.value}.`,
-            `Camera movement: ${camera.value}.`,
+            `Character and object motion: ${motion.value}; show clear, physically plausible movement throughout the shot.`,
+            `Camera direction: ${camera.value}; one continuous, controlled camera move.`,
             `Visual style: ${style.value}.`,
-            `Platform: ${settings.name}.`,
-            `Video format: ${settings.format}.`,
-            `Aspect ratio: ${settings.ratio}.`,
-            `Pacing: ${settings.pacing}.`,
-            "Professional composition, cinematic lighting,",
-            "realistic details, smooth motion, stable camera,",
-            "consistent characters and environment,",
-            "high visual quality, polished final result."
+            `Delivery platform: ${settings.name}.`,
+            `Video format: ${settings.format}; aspect ratio ${settings.ratio}.`,
+            `Story pacing: ${settings.pacing}.`,
+            "CONTINUITY: preserve the exact same character identity, face, age, hairstyle, clothing, body proportions and key props across every scene; preserve the established location, time of day, color palette and lighting unless the story explicitly changes them.",
+            "CINEMATOGRAPHY: one coherent shot, readable subject action, natural body mechanics, realistic physics, cinematic composition, detailed environment, motivated lighting, smooth temporal consistency.",
+            "Avoid sudden character redesigns, extra people, jump cuts, flicker, morphing, duplicated limbs, subtitles, captions, logos and watermarks.",
+            "Generate only the described visual scene; do not add spoken dialogue or on-screen text."
         ].join(" ");
     }
 
