@@ -744,6 +744,12 @@
                 <label for="promptSubject">وصف القصة أو الفكرة</label>
                 <textarea id="promptSubject" rows="5" placeholder="كتب القصة ديالك هنا... كل فقرة يمكن تتحول إلى مشهد مستقل."></textarea>
 
+                <label for="promptCharacterBible">هوية الشخصيات (باش تبقى نفسها فكل مشهد)</label>
+                <textarea id="promptCharacterBible" rows="3" placeholder="مثال: حميد، 30 عام، لحية خفيفة، سويتر كحلي. رشيد، 30 عام، شعر مجعد، جاكيطة بيج."></textarea>
+
+                <label for="promptLocation">المكان والجو العام</label>
+                <input id="promptLocation" type="text" placeholder="مثال: زنقة شعبية فمراكش، نهار، ضوء طبيعي">
+
                 <div class="creator-controls">
                     <label>المنصة المستهدفة
                         <select id="promptPlatform">
@@ -817,7 +823,9 @@
 
                 <div class="creator-actions">
                     <button id="copyPrompt" type="button">📋 نسخ جميع Prompts</button>
+                    <button id="openGoogleFlow" type="button">فتح Google Flow ↗</button>
                 </div>
+                <p class="tool-status">طريقة الاستعمال: نسخ Prompt ديال مشهد واحد، فتح Flow، لصق النص، توليد الفيديو، ثم استيراد المقطع هنا. التوليد كيبقى داخل حساب Google Flow.</p>
 
                 <label for="negativePrompt">Negative Prompt</label>
                 <textarea id="negativePrompt" rows="5" placeholder="Negative Prompt غادي يظهر هنا..." readonly></textarea>
