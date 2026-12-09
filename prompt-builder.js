@@ -131,14 +131,23 @@
 
         scenesOutput.replaceChildren();
 
+        const progressWrap = document.createElement("div");
+        progressWrap.className = "flow-scene-progress";
         const progress = document.createElement("p");
-        progress.className = "tool-status flow-scene-progress";
+        progress.className = "tool-status";
         progress.setAttribute("aria-live", "polite");
+        const progressMeter = document.createElement("progress");
+        progressMeter.max = prompts.length;
+        progressMeter.value = 0;
+        progressMeter.setAttribute("aria-label", "نسبة إتمام توليد المشاهد");
         const updateProgress = () => {
-            progress.textContent = "تقدم Google Flow: " + completedScenes.size + " من " + prompts.length + " مقطع تم توليدهم.";
+            const percent = Math.round((completedScenes.size / prompts.length) * 100);
+            progress.textContent = "تقدم Google Flow: " + completedScenes.size + " من " + prompts.length + " مقطع (" + percent + "%).";
+            progressMeter.value = completedScenes.size;
         };
         updateProgress();
-        scenesOutput.appendChild(progress);
+        progressWrap.append(progress, progressMeter);
+        scenesOutput.appendChild(progressWrap);
 
         prompts.forEach((prompt, index) => {
             const card = document.createElement("div");
