@@ -21,11 +21,13 @@
     const clearBtn = $("clearPrompt");
     const copyBtn = $("copyPrompt");
     const copyNegativeBtn = $("copyNegative");
+    const openFlowBtn = $("openGoogleFlow");
 
     const output = $("generatedPrompt");
     const negativeOutput = $("negativePrompt");
     const scenesOutput = $("promptScenes");
     const status = $("promptStatus");
+    const completedScenes = new Set();
 
     const negativePrompt =
         "low quality, blurry, pixelated, distorted face, " +
@@ -76,19 +78,23 @@
 
     function buildPrompt(description, number, settings) {
         return [
-            `Scene ${number}: ${description}.`,
+            `Google Flow video prompt — Scene ${number}.`,
+            `Visual action: ${description}.`,
+            `Character bible: ${$("promptCharacterBible")?.value.trim() || "Use only the characters described in the story; keep their appearance identical in every scene"}.`,
+            `Location and atmosphere: ${$("promptLocation")?.value.trim() || "Use the location and atmosphere implied by the story"}.`,
+            `Unified narration language for the complete video: ${$("promptAudioLanguage")?.value || "Moroccan Darija (العربية المغربية)"}.`,
+            "AUDIO CONTINUITY: generate this scene with no spoken dialogue, no generated narration and no lip-synced speech. Keep it silent so one consistent voiceover in the selected language can be added across the complete video during editing.",
             `Scene type: ${scene.value}.`,
-            `Character and object motion: ${motion.value}.`,
-            `Camera movement: ${camera.value}.`,
+            `Character and object motion: ${motion.value}; show clear, physically plausible movement throughout the shot.`,
+            `Camera direction: ${camera.value}; one continuous, controlled camera move.`,
             `Visual style: ${style.value}.`,
-            `Platform: ${settings.name}.`,
-            `Video format: ${settings.format}.`,
-            `Aspect ratio: ${settings.ratio}.`,
-            `Pacing: ${settings.pacing}.`,
-            "Professional composition, cinematic lighting,",
-            "realistic details, smooth motion, stable camera,",
-            "consistent characters and environment,",
-            "high visual quality, polished final result."
+            `Delivery platform: ${settings.name}.`,
+            `Video format: ${settings.format}; aspect ratio ${settings.ratio}.`,
+            `Story pacing: ${settings.pacing}.`,
+            "CONTINUITY: preserve the exact same character identity, face, age, hairstyle, clothing, body proportions and key props across every scene; preserve the established location, time of day, color palette and lighting unless the story explicitly changes them.",
+            "CINEMATOGRAPHY: one coherent shot, readable subject action, natural body mechanics, realistic physics, cinematic composition, detailed environment, motivated lighting, smooth temporal consistency.",
+            "Avoid sudden character redesigns, extra people, jump cuts, flicker, morphing, duplicated limbs, subtitles, captions, logos and watermarks.",
+            "Generate only the described visual scene; do not add spoken dialogue or on-screen text."
         ].join(" ");
     }
 
@@ -125,6 +131,24 @@
 
         scenesOutput.replaceChildren();
 
+        const progressWrap = document.createElement("div");
+        progressWrap.className = "flow-scene-progress";
+        const progress = document.createElement("p");
+        progress.className = "tool-status";
+        progress.setAttribute("aria-live", "polite");
+        const progressMeter = document.createElement("progress");
+        progressMeter.max = prompts.length;
+        progressMeter.value = 0;
+        progressMeter.setAttribute("aria-label", "نسبة إتمام توليد المشاهد");
+        const updateProgress = () => {
+            const percent = Math.round((completedScenes.size / prompts.length) * 100);
+            progress.textContent = "تقدم Google Flow: " + completedScenes.size + " من " + prompts.length + " مقطع (" + percent + "%).";
+            progressMeter.value = completedScenes.size;
+        };
+        updateProgress();
+        progressWrap.append(progress, progressMeter);
+        scenesOutput.appendChild(progressWrap);
+
         prompts.forEach((prompt, index) => {
             const card = document.createElement("div");
             card.className = "scene-card";
@@ -140,10 +164,31 @@
             button.textContent = "📋 نسخ هذا المشهد";
 
             button.addEventListener("click", () => {
-                copyText(prompt, `تم نسخ المشهد ${index + 1}.`);
+                copyText(prompt, "تم نسخ المشهد " + (index + 1) + ".");
             });
 
-            card.append(heading, description, button);
+            const generatedButton = document.createElement("button");
+            generatedButton.type = "button";
+            generatedButton.className = "scene-generated-toggle";
+            generatedButton.textContent = "□ باقي ما تولدش";
+            generatedButton.setAttribute("aria-pressed", "false");
+            generatedButton.addEventListener("click", () => {
+                if (completedScenes.has(index)) {
+                    completedScenes.delete(index);
+                    generatedButton.textContent = "□ باقي ما تولدش";
+                    generatedButton.setAttribute("aria-pressed", "false");
+                } else {
+                    completedScenes.add(index);
+                    generatedButton.textContent = "✓ تم توليد المقطع";
+                    generatedButton.setAttribute("aria-pressed", "true");
+                }
+                updateProgress();
+                if (completedScenes.size === prompts.length) {
+                    setStatus("مبروك! كملتي توليد جميع المقاطع. دابا استوردهم للـ Timeline.", "success");
+                }
+            });
+
+            card.append(heading, description, button, generatedButton);
             scenesOutput.appendChild(card);
         });
     }
@@ -171,6 +216,7 @@
             buildPrompt(description, index + 1, settings)
         );
 
+        completedScenes.clear();
         output.value = prompts
             .map((prompt, index) =>
                 `========== SCENE ${index + 1} ==========\n${prompt}`
@@ -192,6 +238,7 @@
         if (output) output.value = "";
         if (negativeOutput) negativeOutput.value = "";
         if (scenesOutput) scenesOutput.replaceChildren();
+        completedScenes.clear();
 
         setStatus("تم مسح جميع البيانات.");
         subject?.focus();
@@ -202,6 +249,10 @@
 
     copyBtn?.addEventListener("click", () => {
         copyText(output?.value || "", "تم نسخ جميع Prompts بنجاح.");
+    });
+
+    openFlowBtn?.addEventListener("click", () => {
+        window.open("https://labs.google/fx/tools/flow", "_blank", "noopener,noreferrer");
     });
 
     copyNegativeBtn?.addEventListener("click", () => {

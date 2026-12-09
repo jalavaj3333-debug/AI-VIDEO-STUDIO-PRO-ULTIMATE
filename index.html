@@ -100,6 +100,9 @@
                     <p>اختار الفيديوهات أو الصور من جهازك.</p>
                     <label for="mediaInput" class="upload-btn">اختيار الملفات</label>
                     <input type="file" id="mediaInput" accept="video/*,image/*" multiple hidden>
+                    <label for="flowMediaInput" class="upload-btn">استيراد مقاطع Google Flow</label>
+                    <input type="file" id="flowMediaInput" accept="video/*,.mp4,.webm,.mov" multiple hidden>
+                    <p class="tool-status">صدّر المقاطع من Flow للهاتف، ثم اختارها هنا دفعة وحدة. رتبها حسب المشاهد قبل الاختيار.</p>
                     <div id="fileList" class="file-list"></div>
                 </div>
 
@@ -162,11 +165,23 @@
                         <div class="audio-track-actions">
                             <button id="workspaceVoiceoverStart" class="audio-track-add voiceover-start" type="button">🎙 تسجيل التعليق</button>
                             <button id="workspaceVoiceoverStop" class="audio-track-add voiceover-stop" type="button" disabled>■ إيقاف التسجيل</button>
+                            <label class="audio-track-add" for="timelineVoiceoverInput">🎧 إضافة تعليق صوتي موحد</label>
+                            <input id="timelineVoiceoverInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac" hidden>
                             <label class="audio-track-add" for="timelineAudioInput">＋ إضافة صوت</label>
                             <input id="timelineAudioInput" type="file" accept="audio/*" multiple hidden>
                         </div>
                     </div>
-                    <p id="workspaceVoiceoverStatus" class="workspace-voiceover-status" aria-live="polite">سجّل تعليقك الصوتي وسيُضاف تلقائياً إلى Timeline.</p>
+                    <div class="workspace-voiceover-settings">
+                        <label for="timelineVoiceoverLanguage">لغة التعليق</label>
+                        <select id="timelineVoiceoverLanguage">
+                            <option value="الدارجة المغربية">الدارجة المغربية</option>
+                            <option value="العربية الفصحى">العربية الفصحى</option>
+                            <option value="الفرنسية">الفرنسية</option>
+                            <option value="الإنجليزية">الإنجليزية</option>
+                        </select>
+                        <small>اختار ملف صوتي واحد فيه التعليق كامل بنفس اللغة. غادي يدخل كبداية الفيديو وتقدر تعدل موضعه ومستواه وFade من المسار.</small>
+                    </div>
+                    <p id="workspaceVoiceoverStatus" class="workspace-voiceover-status" aria-live="polite">سجّل تعليقك أو اختار ملفاً صوتياً واحداً باش تضيف تعليق موحد للفيديو كامل.</p>
                     <div id="audioTimelineTracks" class="audio-timeline-tracks">
                         <p class="audio-timeline-empty">زيد ملف صوتي باش يظهر المسار والموجة الصوتية ديالو هنا.</p>
                     </div>
@@ -744,6 +759,21 @@
                 <label for="promptSubject">وصف القصة أو الفكرة</label>
                 <textarea id="promptSubject" rows="5" placeholder="كتب القصة ديالك هنا... كل فقرة يمكن تتحول إلى مشهد مستقل."></textarea>
 
+                <label for="promptCharacterBible">هوية الشخصيات (باش تبقى نفسها فكل مشهد)</label>
+                <textarea id="promptCharacterBible" rows="3" placeholder="مثال: حميد، 30 عام، لحية خفيفة، سويتر كحلي. رشيد، 30 عام، شعر مجعد، جاكيطة بيج."></textarea>
+
+                <label for="promptLocation">المكان والجو العام</label>
+                <input id="promptLocation" type="text" placeholder="مثال: زنقة شعبية فمراكش، نهار، ضوء طبيعي">
+
+                <label for="promptAudioLanguage">لغة التعليق الصوتي الموحدة للفيديو كامل</label>
+                <select id="promptAudioLanguage">
+                    <option value="Moroccan Darija (العربية المغربية)">الدارجة المغربية</option>
+                    <option value="Modern Standard Arabic (العربية الفصحى)">العربية الفصحى</option>
+                    <option value="French (français)">الفرنسية</option>
+                    <option value="English">الإنجليزية</option>
+                </select>
+                <p class="tool-status">باش ما يتبدلش الكلام بين المشاهد: ولّد المشاهد بلا حوار أو صوت، وزيد تعليق صوتي واحد بنفس اللغة من بعد فالمونتاج.</p>
+
                 <div class="creator-controls">
                     <label>المنصة المستهدفة
                         <select id="promptPlatform">
@@ -817,7 +847,9 @@
 
                 <div class="creator-actions">
                     <button id="copyPrompt" type="button">📋 نسخ جميع Prompts</button>
+                    <button id="openGoogleFlow" type="button">فتح Google Flow ↗</button>
                 </div>
+                <p class="tool-status">طريقة الاستعمال: نسخ Prompt ديال مشهد واحد، فتح Flow، لصق النص، توليد الفيديو، ثم استيراد المقطع هنا. التوليد كيبقى داخل حساب Google Flow.</p>
 
                 <label for="negativePrompt">Negative Prompt</label>
                 <textarea id="negativePrompt" rows="5" placeholder="Negative Prompt غادي يظهر هنا..." readonly></textarea>
