@@ -165,11 +165,23 @@
                         <div class="audio-track-actions">
                             <button id="workspaceVoiceoverStart" class="audio-track-add voiceover-start" type="button">🎙 تسجيل التعليق</button>
                             <button id="workspaceVoiceoverStop" class="audio-track-add voiceover-stop" type="button" disabled>■ إيقاف التسجيل</button>
+                            <label class="audio-track-add" for="timelineVoiceoverInput">🎧 إضافة تعليق صوتي موحد</label>
+                            <input id="timelineVoiceoverInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac" hidden>
                             <label class="audio-track-add" for="timelineAudioInput">＋ إضافة صوت</label>
                             <input id="timelineAudioInput" type="file" accept="audio/*" multiple hidden>
                         </div>
                     </div>
-                    <p id="workspaceVoiceoverStatus" class="workspace-voiceover-status" aria-live="polite">سجّل تعليقك الصوتي وسيُضاف تلقائياً إلى Timeline.</p>
+                    <div class="workspace-voiceover-settings">
+                        <label for="timelineVoiceoverLanguage">لغة التعليق</label>
+                        <select id="timelineVoiceoverLanguage">
+                            <option value="الدارجة المغربية">الدارجة المغربية</option>
+                            <option value="العربية الفصحى">العربية الفصحى</option>
+                            <option value="الفرنسية">الفرنسية</option>
+                            <option value="الإنجليزية">الإنجليزية</option>
+                        </select>
+                        <small>اختار ملف صوتي واحد فيه التعليق كامل بنفس اللغة. غادي يدخل كبداية الفيديو وتقدر تعدل موضعه ومستواه وFade من المسار.</small>
+                    </div>
+                    <p id="workspaceVoiceoverStatus" class="workspace-voiceover-status" aria-live="polite">سجّل تعليقك أو اختار ملفاً صوتياً واحداً باش تضيف تعليق موحد للفيديو كامل.</p>
                     <div id="audioTimelineTracks" class="audio-timeline-tracks">
                         <p class="audio-timeline-empty">زيد ملف صوتي باش يظهر المسار والموجة الصوتية ديالو هنا.</p>
                     </div>
