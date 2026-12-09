@@ -1575,3 +1575,40 @@ footer {
   color: #bdb5a5;
   line-height: 1.6;
 }
+
+
+/* Google Flow scene generation checklist */
+.flow-scene-progress {
+  padding: 10px 12px;
+  margin: 8px 0 14px;
+  border: 1px solid rgba(181, 139, 59, .35);
+  border-radius: 10px;
+  background: rgba(181, 139, 59, .08);
+  color: #e6c77f;
+  font-weight: 700;
+}
+.scene-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin: 6px 6px 0 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(181, 139, 59, .5);
+  border-radius: 9px;
+  background: #19150e;
+  color: #f1d99f;
+  cursor: pointer;
+}
+.scene-card button:focus-visible {
+  outline: 2px solid #f1d99f;
+  outline-offset: 2px;
+}
+.scene-card .scene-generated-toggle[aria-pressed="true"] {
+  background: rgba(40, 120, 75, .2);
+  border-color: rgba(90, 190, 130, .7);
+  color: #a8e6bd;
+}
+@media (max-width: 480px) {
+  .scene-card button { width: 100%; margin-right: 0; }
+}
