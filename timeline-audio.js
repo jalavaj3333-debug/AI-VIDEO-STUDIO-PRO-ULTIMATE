@@ -81,7 +81,10 @@
       const name = document.createElement('strong');
       name.textContent = track.file.name;
       const details = document.createElement('small');
-      details.textContent = formatTime(track.duration) + ' · ' + (track.file.type || 'audio');
+      const trackLabel = track.trackType === 'voiceover'
+        ? 'تعليق صوتي موحد' + (track.language ? ' · ' + track.language : '')
+        : (track.file.type || 'audio');
+      details.textContent = formatTime(track.duration) + ' · ' + trackLabel;
       nameWrap.append(name, details);
       meta.append(number, nameWrap);
       const waveWrap = document.createElement('div');
@@ -198,6 +201,8 @@
         if (Number.isFinite(Number(settings.fadeIn))) existing.fadeIn = Math.max(0, Math.min(10, Number(settings.fadeIn)));
         if (Number.isFinite(Number(settings.fadeOut))) existing.fadeOut = Math.max(0, Math.min(10, Number(settings.fadeOut)));
         if (Number.isFinite(Number(settings.startTime))) existing.startTime = Math.max(0, Math.min(86400, Number(settings.startTime)));
+        if (settings.trackType) existing.trackType = settings.trackType;
+        if (settings.language) existing.language = settings.language;
         if (existing.audio) existing.audio.volume = existing.muted ? 0 : Math.min(1, existing.volume);
         render();
         continue;
@@ -207,6 +212,8 @@
         file, url: URL.createObjectURL(file), duration: 0,
         volume: Number.isFinite(Number(settings.volume)) ? Math.max(0, Math.min(2, Number(settings.volume))) : 1,
         muted: false,
+        trackType: settings.trackType || 'audio',
+        language: settings.language || '',
         startTime: Number.isFinite(Number(settings.startTime)) ? Math.max(0, Math.min(86400, Number(settings.startTime))) : 0,
         fadeIn: Number.isFinite(Number(settings.fadeIn)) ? Math.max(0, Math.min(10, Number(settings.fadeIn))) : 0,
         fadeOut: Number.isFinite(Number(settings.fadeOut)) ? Math.max(0, Math.min(10, Number(settings.fadeOut))) : 0,
@@ -236,6 +243,30 @@
     addFiles(Array.from(input.files || []));
     input.value = '';
   });
+  // A single narration file can be imported as the dedicated voiceover lane.
+  const voiceoverInput = document.getElementById('timelineVoiceoverInput');
+  const voiceoverLanguage = document.getElementById('timelineVoiceoverLanguage');
+  voiceoverInput?.addEventListener('change', async () => {
+    const file = Array.from(voiceoverInput.files || []).find(item => item.type.startsWith('audio/'));
+    voiceoverInput.value = '';
+    if (!file) {
+      if (voiceoverStatus) voiceoverStatus.textContent = 'اختار ملفاً صوتياً صالحاً للتعليق.';
+      return;
+    }
+    const oldVoiceovers = tracks.filter(track => track.trackType === 'voiceover');
+    if (oldVoiceovers.length && !window.confirm('كاين تعليق صوتي موحد من قبل. واش بغيتي تعوضو بالملف الجديد؟')) return;
+    oldVoiceovers.forEach(removeTrack);
+    await addFiles([file], {
+      trackType: 'voiceover',
+      language: voiceoverLanguage?.value || 'الدارجة المغربية',
+      startTime: 0,
+      volume: 1,
+      fadeIn: 0.25,
+      fadeOut: 0.8
+    });
+    if (voiceoverStatus) voiceoverStatus.textContent = '✓ تزاد التعليق الصوتي الموحد فبداية الفيديو. تقدر تضبط موضعه ومستواه وFade من المسار.';
+  });
+
   // Microphone voiceovers recorded in Audio Studio are inserted directly into this timeline.
   const voiceoverStart = document.getElementById('workspaceVoiceoverStart');
   const voiceoverStop = document.getElementById('workspaceVoiceoverStop');
@@ -273,6 +304,7 @@
   window.getStudioAudioTracks = () => tracks.map(track => ({
     id: track.id, file: track.file, url: track.url,
     duration: track.duration, volume: track.volume, muted: track.muted,
+    trackType: track.trackType, language: track.language,
     startTime: track.startTime, fadeIn: track.fadeIn, fadeOut: track.fadeOut
   }));
   window.addEventListener('beforeunload', () => {
