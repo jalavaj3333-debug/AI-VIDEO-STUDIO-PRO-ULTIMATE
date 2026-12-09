@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const menuToggle = document.getElementById("menuToggle");
 
     const mediaInput = document.getElementById("mediaInput");
+    const flowMediaInput = document.getElementById("flowMediaInput");
     const previewScreen = document.getElementById("previewScreen");
     const fileList = document.getElementById("fileList");
     const mediaInfo = document.getElementById("mediaInfo");
@@ -72,6 +73,16 @@ document.addEventListener("DOMContentLoaded", () => {
         addFiles(Array.from(event.target.files || []));
         mediaInput.value = "";
 
+    });
+
+    flowMediaInput?.addEventListener("change", event => {
+        const selectedFiles = Array.from(event.target.files || []);
+        const videoFiles = selectedFiles.filter(file => file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name));
+        if (videoFiles.length !== selectedFiles.length) {
+            alert("استيراد Flow كيقبل ملفات الفيديو فقط. الصور استوردها من اختيار الملفات العادي.");
+        }
+        if (videoFiles.length) addFiles(videoFiles);
+        flowMediaInput.value = "";
     });
 
     document.getElementById("addMoreClips")
