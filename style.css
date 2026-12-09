@@ -1544,3 +1544,34 @@ footer {
     .tools-grid { grid-template-columns: 1fr; }
     .tool-card { padding: 18px; }
 }
+
+
+/* Unified narration controls in the main workspace */
+.workspace-voiceover-settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(181, 139, 59, .35);
+  border-radius: 10px;
+  background: rgba(181, 139, 59, .07);
+}
+.workspace-voiceover-settings label {
+  color: #e6c77f;
+  font-weight: 700;
+}
+.workspace-voiceover-settings select {
+  min-width: 150px;
+  padding: 9px 12px;
+  border: 1px solid #725a30;
+  border-radius: 8px;
+  color: #f5f0e5;
+  background: #171717;
+}
+.workspace-voiceover-settings small {
+  flex: 1 1 100%;
+  color: #bdb5a5;
+  line-height: 1.6;
+}
