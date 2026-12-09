@@ -187,8 +187,12 @@
       container.appendChild(row);
     });
   };
+  const isAudioFile = file => Boolean(file && (
+    (typeof file.type === 'string' && file.type.startsWith('audio/')) ||
+    /\.(mp3|wav|m4a|ogg|aac|flac|opus|weba)$/i.test(file.name || '')
+  ));
   const addFiles = async (files, settings = {}) => {
-    const valid = files.filter(file => file && file.type.startsWith('audio/'));
+    const valid = files.filter(isAudioFile);
     if (!valid.length) return;
     for (const file of valid) {
       const existing = tracks.find(track =>
@@ -246,15 +250,13 @@
   // A single narration file can be imported as the dedicated voiceover lane.
   const voiceoverInput = document.getElementById('timelineVoiceoverInput');
   const voiceoverLanguage = document.getElementById('timelineVoiceoverLanguage');
-  voiceoverInput?.addEventListener('change', async () => {
-    const file = Array.from(voiceoverInput.files || []).find(item => item.type.startsWith('audio/'));
-    voiceoverInput.value = '';
-    if (!file) {
-      if (voiceoverStatus) voiceoverStatus.textContent = 'اختار ملفاً صوتياً صالحاً للتعليق.';
-      return;
+  const addVoiceover = async file => {
+    if (!isAudioFile(file)) {
+      if (voiceoverStatus) voiceoverStatus.textContent = 'اختار ملفاً صوتياً صالحاً (MP3 أو WAV أو M4A أو OGG).';
+      return false;
     }
     const oldVoiceovers = tracks.filter(track => track.trackType === 'voiceover');
-    if (oldVoiceovers.length && !window.confirm('كاين تعليق صوتي موحد من قبل. واش بغيتي تعوضو بالملف الجديد؟')) return;
+    if (oldVoiceovers.length && !window.confirm('كاين تعليق صوتي موحد من قبل. واش بغيتي تعوضو بالملف الجديد؟')) return false;
     oldVoiceovers.forEach(removeTrack);
     await addFiles([file], {
       trackType: 'voiceover',
@@ -265,6 +267,16 @@
       fadeOut: 0.8
     });
     if (voiceoverStatus) voiceoverStatus.textContent = '✓ تزاد التعليق الصوتي الموحد فبداية الفيديو. تقدر تضبط موضعه ومستواه وFade من المسار.';
+    return true;
+  };
+  voiceoverInput?.addEventListener('change', async () => {
+    const file = Array.from(voiceoverInput.files || []).find(isAudioFile);
+    voiceoverInput.value = '';
+    if (!file) {
+      if (voiceoverStatus) voiceoverStatus.textContent = 'اختار ملفاً صوتياً صالحاً (MP3 أو WAV أو M4A أو OGG).';
+      return;
+    }
+    await addVoiceover(file);
   });
 
   // Microphone voiceovers recorded in Audio Studio are inserted directly into this timeline.
@@ -290,15 +302,7 @@
     if (!file) return;
     if (voiceoverStart) voiceoverStart.disabled = false;
     if (voiceoverStop) voiceoverStop.disabled = true;
-    if (voiceoverStatus) voiceoverStatus.textContent = '✓ تم حفظ التسجيل وإضافته إلى مسارات الصوت. حرّك بداية المسار واضبط مستواه من هنا.';
-    await addFiles([file], {
-      trackType: 'voiceover',
-      language: voiceoverLanguage?.value || 'الدارجة المغربية',
-      startTime: 0,
-      volume: 1,
-      fadeIn: 0.25,
-      fadeOut: 0.8
-    });
+    await addVoiceover(file);
   });
   // Shared bridge used by Audio Studio Pro to add its selected files and settings.
   window.AIVideoTimelineAudio = {
