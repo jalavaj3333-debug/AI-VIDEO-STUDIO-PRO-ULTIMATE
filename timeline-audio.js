@@ -291,7 +291,14 @@
     if (voiceoverStart) voiceoverStart.disabled = false;
     if (voiceoverStop) voiceoverStop.disabled = true;
     if (voiceoverStatus) voiceoverStatus.textContent = '✓ تم حفظ التسجيل وإضافته إلى مسارات الصوت. حرّك بداية المسار واضبط مستواه من هنا.';
-    await addFiles([file]);
+    await addFiles([file], {
+      trackType: 'voiceover',
+      language: voiceoverLanguage?.value || 'الدارجة المغربية',
+      startTime: 0,
+      volume: 1,
+      fadeIn: 0.25,
+      fadeOut: 0.8
+    });
   });
   // Shared bridge used by Audio Studio Pro to add its selected files and settings.
   window.AIVideoTimelineAudio = {
