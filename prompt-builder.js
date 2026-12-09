@@ -21,6 +21,7 @@
     const clearBtn = $("clearPrompt");
     const copyBtn = $("copyPrompt");
     const copyNegativeBtn = $("copyNegative");
+    const openFlowBtn = $("openGoogleFlow");
 
     const output = $("generatedPrompt");
     const negativeOutput = $("negativePrompt");
@@ -78,6 +79,8 @@
         return [
             `Google Flow video prompt — Scene ${number}.`,
             `Visual action: ${description}.`,
+            `Character bible: ${$("promptCharacterBible")?.value.trim() || "Use only the characters described in the story; keep their appearance identical in every scene"}.`,
+            `Location and atmosphere: ${$("promptLocation")?.value.trim() || "Use the location and atmosphere implied by the story"}.`,
             `Scene type: ${scene.value}.`,
             `Character and object motion: ${motion.value}; show clear, physically plausible movement throughout the shot.`,
             `Camera direction: ${camera.value}; one continuous, controlled camera move.`,
@@ -202,6 +205,10 @@
 
     copyBtn?.addEventListener("click", () => {
         copyText(output?.value || "", "تم نسخ جميع Prompts بنجاح.");
+    });
+
+    openFlowBtn?.addEventListener("click", () => {
+        window.open("https://labs.google/fx/tools/flow", "_blank", "noopener,noreferrer");
     });
 
     copyNegativeBtn?.addEventListener("click", () => {
