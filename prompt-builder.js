@@ -27,6 +27,7 @@
     const negativeOutput = $("negativePrompt");
     const scenesOutput = $("promptScenes");
     const status = $("promptStatus");
+    const completedScenes = new Set();
 
     const negativePrompt =
         "low quality, blurry, pixelated, distorted face, " +
@@ -130,6 +131,15 @@
 
         scenesOutput.replaceChildren();
 
+        const progress = document.createElement("p");
+        progress.className = "tool-status flow-scene-progress";
+        progress.setAttribute("aria-live", "polite");
+        const updateProgress = () => {
+            progress.textContent = "تقدم Google Flow: " + completedScenes.size + " من " + prompts.length + " مقطع تم توليدهم.";
+        };
+        updateProgress();
+        scenesOutput.appendChild(progress);
+
         prompts.forEach((prompt, index) => {
             const card = document.createElement("div");
             card.className = "scene-card";
@@ -145,10 +155,31 @@
             button.textContent = "📋 نسخ هذا المشهد";
 
             button.addEventListener("click", () => {
-                copyText(prompt, `تم نسخ المشهد ${index + 1}.`);
+                copyText(prompt, "تم نسخ المشهد " + (index + 1) + ".");
             });
 
-            card.append(heading, description, button);
+            const generatedButton = document.createElement("button");
+            generatedButton.type = "button";
+            generatedButton.className = "scene-generated-toggle";
+            generatedButton.textContent = "□ باقي ما تولدش";
+            generatedButton.setAttribute("aria-pressed", "false");
+            generatedButton.addEventListener("click", () => {
+                if (completedScenes.has(index)) {
+                    completedScenes.delete(index);
+                    generatedButton.textContent = "□ باقي ما تولدش";
+                    generatedButton.setAttribute("aria-pressed", "false");
+                } else {
+                    completedScenes.add(index);
+                    generatedButton.textContent = "✓ تم توليد المقطع";
+                    generatedButton.setAttribute("aria-pressed", "true");
+                }
+                updateProgress();
+                if (completedScenes.size === prompts.length) {
+                    setStatus("مبروك! كملتي توليد جميع المقاطع. دابا استوردهم للـ Timeline.", "success");
+                }
+            });
+
+            card.append(heading, description, button, generatedButton);
             scenesOutput.appendChild(card);
         });
     }
@@ -176,6 +207,7 @@
             buildPrompt(description, index + 1, settings)
         );
 
+        completedScenes.clear();
         output.value = prompts
             .map((prompt, index) =>
                 `========== SCENE ${index + 1} ==========\n${prompt}`
@@ -197,6 +229,7 @@
         if (output) output.value = "";
         if (negativeOutput) negativeOutput.value = "";
         if (scenesOutput) scenesOutput.replaceChildren();
+        completedScenes.clear();
 
         setStatus("تم مسح جميع البيانات.");
         subject?.focus();
