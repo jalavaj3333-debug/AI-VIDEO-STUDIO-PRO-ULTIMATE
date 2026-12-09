@@ -81,6 +81,8 @@
             `Visual action: ${description}.`,
             `Character bible: ${$("promptCharacterBible")?.value.trim() || "Use only the characters described in the story; keep their appearance identical in every scene"}.`,
             `Location and atmosphere: ${$("promptLocation")?.value.trim() || "Use the location and atmosphere implied by the story"}.`,
+            `Unified narration language for the complete video: ${$("promptAudioLanguage")?.value || "Moroccan Darija (العربية المغربية)"}.`,
+            "AUDIO CONTINUITY: generate this scene with no spoken dialogue, no generated narration and no lip-synced speech. Keep it silent so one consistent voiceover in the selected language can be added across the complete video during editing.",
             `Scene type: ${scene.value}.`,
             `Character and object motion: ${motion.value}; show clear, physically plausible movement throughout the shot.`,
             `Camera direction: ${camera.value}; one continuous, controlled camera move.`,
