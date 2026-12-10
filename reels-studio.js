@@ -620,9 +620,22 @@
       setStatus("تعذر تركيب الفيديو: " + error.message);
       setProgress(0);
     } finally {
+      // Stop an unfinished recorder before releasing its tracks (including error paths).
+      if (recorder && recorder.state !== "inactive") {
+        try { recorder.stop(); } catch (stopError) {
+          console.warn("Could not stop reel recorder cleanly:", stopError);
+        }
+      }
+      audioElement?.pause();
+      if (audioElement) {
+        audioElement.removeAttribute("src");
+        audioElement.load();
+      }
       stream?.getTracks().forEach(track => track.stop());
       audioStream?.getTracks().forEach(track => track.stop());
-      if (audioContext) await audioContext.close().catch(() => {});
+      if (audioContext && audioContext.state !== "closed") {
+        await audioContext.close().catch(() => {});
+      }
       if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
       renderBusy = false;
       renderButton.disabled = !activePlan || !activeImages.length;
@@ -646,6 +659,10 @@
   restoreVoiceLocally();
 
   window.addEventListener("beforeunload", () => {
+    if (voiceRecorder && voiceRecorder.state !== "inactive") {
+      try { voiceRecorder.stop(); } catch {}
+    }
+    voiceStream?.getTracks().forEach(track => track.stop());
     if (outputUrl) URL.revokeObjectURL(outputUrl);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     ffmpegInstance?.terminate?.();
