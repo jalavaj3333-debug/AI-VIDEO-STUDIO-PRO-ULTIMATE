@@ -1,0 +1,471 @@
+/* AI VIDEO STUDIO PRO — in-app AI Reels Studio
+ * Uses the existing Cloudflare video_plan task pipeline (GLM storyboard + FLUX stills),
+ * then renders an animated vertical reel in the browser. It does not claim AI-generated
+ * character motion or a connected TTS provider.
+ */
+(() => {
+  "use strict";
+
+  const API = "https://ai-video-studio-automation.jalavaj-3333.workers.dev";
+  const SESSION_KEY = "avs_cloud_session";
+  const $ = id => document.getElementById(id);
+
+  const ideaInput = $("reelsIdea");
+  const durationInput = $("reelsDuration");
+  const styleInput = $("reelsStyle");
+  const generateButton = $("reelsGenerate");
+  const renderButton = $("reelsRender");
+  const connectButton = $("reelsConnect");
+  const audioInput = $("reelsAudioInput");
+  const status = $("reelsStatus");
+  const progress = $("reelsProgress");
+  const storyboard = $("reelsStoryboard");
+  const preview = $("reelsPreview");
+  const download = $("reelsDownload");
+  const videoPreview = $("reelsVideoPreview");
+
+  if (!ideaInput || !generateButton || !renderButton || !status) return;
+
+  let activeTaskId = null;
+  let activePlan = null;
+  let activeImages = [];
+  let renderBusy = false;
+  let outputUrl = null;
+  let audioUrl = null;
+  let ffmpegInstance = null;
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const setStatus = message => { status.textContent = message; };
+  const setProgress = value => {
+    const n = Math.max(0, Math.min(100, Number(value) || 0));
+    if (progress) {
+      progress.style.width = n + "%";
+      progress.parentElement?.setAttribute("aria-valuenow", String(Math.round(n)));
+    }
+  };
+
+  function getToken() {
+    return sessionStorage.getItem(SESSION_KEY) || "";
+  }
+
+  async function api(path, options = {}) {
+    const token = getToken();
+    const response = await fetch(API + path, {
+      ...options,
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(options.headers || {})
+      }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error("خاصك تسجل الدخول من Automation Studio أولاً، ومن بعد رجع لهنا.");
+      }
+      throw new Error(data.error || "وقع خطأ في الاتصال بالخدمة.");
+    }
+    return data;
+  }
+
+  function parseResult(value) {
+    if (typeof value === "string") {
+      try { return JSON.parse(value); } catch { return null; }
+    }
+    return value && typeof value === "object" ? value : null;
+  }
+
+  function renderStoryboard(plan) {
+    storyboard.replaceChildren();
+    const scenes = Array.isArray(plan.script) ? plan.script : [];
+    scenes.forEach((scene, index) => {
+      const card = document.createElement("article");
+      card.className = "reels-scene-card";
+      const heading = document.createElement("strong");
+      heading.textContent = "المشهد " + (index + 1) + (scene.time ? " · " + scene.time : "");
+      const narration = document.createElement("p");
+      narration.textContent = scene.narration || "";
+      const visual = document.createElement("small");
+      visual.textContent = "الوصف: " + (scene.visual || scene.visual_prompt || "");
+      card.append(heading, narration, visual);
+      storyboard.appendChild(card);
+    });
+  }
+
+  function renderImages(images) {
+    const grid = document.createElement("div");
+    grid.className = "reels-image-grid";
+    for (const item of images) {
+      if (item.status !== "completed" || !item.media_url) continue;
+      let url;
+      try { url = new URL(item.media_url); } catch { continue; }
+      if (url.protocol !== "https:" || url.hostname !== "ai-video-studio-automation.jalavaj-3333.workers.dev") continue;
+      const img = document.createElement("img");
+      img.loading = "lazy";
+      img.alt = "صورة المشهد " + item.scene;
+      img.src = url.href;
+      grid.appendChild(img);
+    }
+    const old = storyboard.querySelector(".reels-image-grid");
+    old?.remove();
+    if (grid.childElementCount) storyboard.appendChild(grid);
+  }
+
+  async function waitForTask(taskId) {
+    const started = Date.now();
+    const timeoutMs = 22 * 60 * 1000;
+    while (Date.now() - started < timeoutMs) {
+      await wait(15000);
+      const data = await api("/api/tasks");
+      const task = (data.tasks || []).find(item => item.id === taskId);
+      if (!task) continue;
+      if (task.status === "failed") {
+        throw new Error(task.error || "فشل إعداد الفيديو في المحرك السحابي.");
+      }
+      if (task.status === "completed") {
+        const result = parseResult(task.result);
+        if (!result || !Array.isArray(result.script) || !Array.isArray(result.images)) {
+          throw new Error("المحرك رجّع نتيجة ناقصة أو غير صالحة.");
+        }
+        return result;
+      }
+      const elapsed = Math.floor((Date.now() - started) / 60000);
+      setStatus("المهمة مسجلة. المحرك السحابي كيعالج القصة والصور… " +
+        (task.status || "pending") + " · " + elapsed + " دقيقة");
+      setProgress(Math.min(75, 12 + elapsed * 4));
+    }
+    throw new Error("ما وصلاتناش النتيجة بعد 22 دقيقة. تقدر ترجع من بعد وتعاود تفحص المهام من Automation Studio.");
+  }
+
+  async function createReelPlan() {
+    if (renderBusy) return;
+    const idea = ideaInput.value.trim();
+    if (!idea) {
+      setStatus("كتب فكرة الريل أولاً.");
+      ideaInput.focus();
+      return;
+    }
+    if (!getToken()) {
+      setStatus("خاصك تسجل الدخول من Automation Studio قبل إنشاء الريل.");
+      return;
+    }
+
+    generateButton.disabled = true;
+    renderButton.disabled = true;
+    storyboard.replaceChildren();
+    preview.hidden = true;
+    setProgress(5);
+    setStatus("كنسجلو طلب صناعة الريل في Cloudflare…");
+
+    try {
+      const duration = Math.max(15, Math.min(60, Number(durationInput.value) || 30));
+      const data = await api("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          task_type: "video_plan",
+          title: idea.slice(0, 180),
+          payload: {
+            idea,
+            language: "Moroccan Darija (Arabic script), natural Moroccan dialect only",
+            duration_seconds: duration,
+            aspect_ratio: "9:16",
+            format: "instagram_reel",
+            platforms: ["instagram_reels", "facebook_reels", "tiktok", "youtube_shorts"],
+            style: styleInput.value,
+            audience: "Moroccan audience",
+            narration_style: "natural Moroccan Darija, one consistent language",
+            require_user_approval_before_publishing: true
+          }
+        })
+      });
+      activeTaskId = data.task?.id;
+      if (!activeTaskId) throw new Error("ما توصلناش بمعرّف المهمة.");
+      setStatus("تسجلات المهمة بنجاح. كنستناو المحرك السحابي (كيخدم حسب الجدولة كل 5 دقايق).");
+      const plan = await waitForTask(activeTaskId);
+      const readyImages = plan.images.filter(item => item.status === "completed" && item.media_url);
+      if (!readyImages.length) throw new Error("القصة تجهزات ولكن ما تولدات حتى صورة. راجع Workers AI وKV.");
+      if (readyImages.length !== plan.images.length) {
+        setStatus("تنبيه: تولدات " + readyImages.length + " صورة من أصل " + plan.images.length + ". غادي نستعملو المشاهد المتاحة فقط.");
+      }
+      activePlan = plan;
+      activeImages = readyImages;
+      renderStoryboard(plan);
+      renderImages(plan.images);
+      renderButton.disabled = false;
+      setProgress(80);
+      setStatus("السيناريو والصور واجدين: " + readyImages.length + " مشهد. زيد صوت اختياري أو بدا التركيب.");
+    } catch (error) {
+      console.error("AI Reels Studio:", error);
+      setStatus("تعذر إنشاء الريل: " + error.message);
+      setProgress(0);
+    } finally {
+      generateButton.disabled = false;
+    }
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("تعذر تحميل صورة من مشاهد الريل."));
+      image.src = url;
+    });
+  }
+
+  function drawCover(ctx, image, width, height, progressValue, sceneIndex) {
+    const scaleBase = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    const zoom = 1 + 0.075 * progressValue;
+    const drawWidth = image.naturalWidth * scaleBase * zoom;
+    const drawHeight = image.naturalHeight * scaleBase * zoom;
+    const drift = (progressValue - 0.5) * width * 0.045 * (sceneIndex % 2 ? -1 : 1);
+    const x = (width - drawWidth) / 2 + drift;
+    const y = (height - drawHeight) / 2;
+    ctx.drawImage(image, x, y, drawWidth, drawHeight);
+  }
+
+  function wrapText(ctx, text, maxWidth) {
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      const test = line ? line + " " + word : word;
+      if (line && ctx.measureText(test).width > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else line = test;
+    }
+    if (line) lines.push(line);
+    return lines.slice(0, 3);
+  }
+
+  function drawCaptions(ctx, text, width, height) {
+    if (!text) return;
+    ctx.save();
+    ctx.direction = "rtl";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 34px Cairo, Arial, sans-serif";
+    const lines = wrapText(ctx, text, width - 92);
+    const lineHeight = 46;
+    const boxHeight = lines.length * lineHeight + 42;
+    const top = height - boxHeight - 92;
+    ctx.fillStyle = "rgba(0,0,0,0.68)";
+    ctx.beginPath();
+    const x = 34, y = top, w = width - 68, h = boxHeight, r = 22;
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    lines.forEach((line, index) => ctx.fillText(line, width / 2, top + 24 + lineHeight * index));
+    ctx.restore();
+  }
+
+  async function ensureFFmpeg() {
+    if (window.videoFFmpeg && window.videoFFmpegLoaded) return window.videoFFmpeg;
+    if (ffmpegInstance) return ffmpegInstance;
+    const { FFmpeg } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js");
+    const { toBlobURL } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js");
+    const coreBase = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm";
+    const coreURL = await toBlobURL(coreBase + "/ffmpeg-core.js", "text/javascript");
+    const wasmURL = await toBlobURL(coreBase + "/ffmpeg-core.wasm", "application/wasm");
+    const workerURL = new URL("./ffmpeg/worker.js", import.meta.url).href;
+    const workerCheck = await fetch(workerURL, { cache: "no-store" });
+    if (!workerCheck.ok) throw new Error("ملف FFmpeg Worker المحلي غير متاح.");
+    ffmpegInstance = new FFmpeg();
+    ffmpegInstance.on("progress", ({ progress: value }) => setProgress(88 + Math.max(0, Math.min(1, value)) * 11));
+    await ffmpegInstance.load({ coreURL, wasmURL, classWorkerURL: workerURL });
+    return ffmpegInstance;
+  }
+
+  async function convertToMp4(webmBlob) {
+    const [{ fetchFile }, ffmpeg] = await Promise.all([
+      import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js"),
+      ensureFFmpeg()
+    ]);
+    await ffmpeg.writeFile("reels-input.webm", await fetchFile(webmBlob));
+    await ffmpeg.exec([
+      "-i", "reels-input.webm",
+      "-c:v", "libx264",
+      "-preset", "ultrafast",
+      "-pix_fmt", "yuv420p",
+      "-movflags", "+faststart",
+      "-an",
+      "reels-output.mp4"
+    ]);
+    const bytes = await ffmpeg.readFile("reels-output.mp4");
+    await ffmpeg.deleteFile("reels-input.webm").catch(() => {});
+    await ffmpeg.deleteFile("reels-output.mp4").catch(() => {});
+    return new Blob([bytes], { type: "video/mp4" });
+  }
+
+  async function renderReel() {
+    if (!activePlan || !activeImages.length || renderBusy) return;
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+      setStatus("المتصفح الحالي ما كيدعمش تسجيل الفيديو. استعمل Chrome حديث.");
+      return;
+    }
+    renderBusy = true;
+    renderButton.disabled = true;
+    generateButton.disabled = true;
+    if (download) download.hidden = true;
+    setProgress(80);
+
+    let stream;
+    let recorder;
+    let audioElement;
+    let audioStream;
+    let audioContext;
+    let audioObjectUrl;
+    try {
+      const images = await Promise.all(activeImages.map(item => loadImage(item.media_url)));
+      const width = 720, height = 1280, fps = 30;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      if (!ctx) throw new Error("تعذر إنشاء مساحة تركيب الفيديو.");
+
+      stream = canvas.captureStream(fps);
+      const audioFile = audioInput?.files?.[0];
+      if (audioFile && audioFile.type.startsWith("audio/")) {
+        audioObjectUrl = URL.createObjectURL(audioFile);
+        audioElement = new Audio();
+        audioElement.src = audioObjectUrl;
+        audioElement.loop = false;
+        audioElement.preload = "auto";
+        if (typeof audioElement.captureStream === "function") {
+          audioStream = audioElement.captureStream();
+          audioStream.getAudioTracks().forEach(track => stream.addTrack(track));
+        } else if (window.AudioContext || window.webkitAudioContext) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioContext = new AudioContextClass();
+          const source = audioContext.createMediaElementSource(audioElement);
+          const destination = audioContext.createMediaStreamDestination();
+          source.connect(destination);
+          source.connect(audioContext.destination);
+          destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+        }
+      }
+
+      const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+        .find(type => MediaRecorder.isTypeSupported(type));
+      if (!mime) throw new Error("صيغة تسجيل الفيديو غير مدعومة في المتصفح.");
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
+      const chunks = [];
+      recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+      const stopped = new Promise((resolve, reject) => {
+        recorder.onstop = resolve;
+        recorder.onerror = () => reject(new Error("توقف تسجيل الفيديو بسبب خطأ."));
+      });
+
+      const totalDuration = Math.max(15, Math.min(60, Number(activePlan.duration_seconds) || 30));
+      const perScene = totalDuration / images.length;
+      const narration = activePlan.script || [];
+      if (audioElement) {
+        audioElement.currentTime = 0;
+        await audioElement.play().catch(() => {});
+      }
+      recorder.start(500);
+      const startTime = performance.now();
+      const totalFrames = Math.ceil(totalDuration * fps);
+      for (let frame = 0; frame < totalFrames; frame++) {
+        const seconds = frame / fps;
+        const sceneIndex = Math.min(images.length - 1, Math.floor(seconds / perScene));
+        const sceneProgress = (seconds - sceneIndex * perScene) / perScene;
+        const image = images[sceneIndex];
+        ctx.fillStyle = "#050505";
+        ctx.fillRect(0, 0, width, height);
+        drawCover(ctx, image, width, height, sceneProgress, sceneIndex);
+
+        const fadeSeconds = 0.32;
+        if (sceneIndex > 0 && seconds - sceneIndex * perScene < fadeSeconds) {
+          const alpha = 1 - (seconds - sceneIndex * perScene) / fadeSeconds;
+          ctx.fillStyle = "rgba(0,0,0," + Math.max(0, alpha) + ")";
+          ctx.fillRect(0, 0, width, height);
+        }
+        const scene = narration[sceneIndex] || {};
+        drawCaptions(ctx, scene.narration || "", width, height);
+        if (scene.on_screen_text) {
+          ctx.save();
+          ctx.direction = "rtl";
+          ctx.textAlign = "center";
+          ctx.font = "bold 30px Cairo, Arial, sans-serif";
+          ctx.fillStyle = "#f3d38a";
+          ctx.fillText(String(scene.on_screen_text).slice(0, 70), width / 2, 110, width - 80);
+          ctx.restore();
+        }
+        if (frame % 30 === 0) {
+          setProgress(80 + (frame / totalFrames) * 8);
+          setStatus("كنركبو الريل… المشهد " + (sceneIndex + 1) + " من " + images.length);
+        }
+        const target = startTime + ((frame + 1) * 1000 / fps);
+        const delay = target - performance.now();
+        if (delay > 0) await wait(delay);
+      }
+      recorder.stop();
+      await stopped;
+      audioElement?.pause();
+      audioStream?.getTracks().forEach(track => track.stop());
+      if (audioContext) await audioContext.close().catch(() => {});
+      stream.getTracks().forEach(track => track.stop());
+
+      const webm = new Blob(chunks, { type: mime });
+      if (!webm.size) throw new Error("ملف الفيديو الناتج فارغ.");
+      setStatus("الفيديو الأولي واجد. كنحوّلو دابا إلى MP4…");
+      setProgress(89);
+      let finalBlob = webm;
+      let fileName = "AI-REELS-STUDIO.webm";
+      try {
+        finalBlob = await convertToMp4(webm);
+        fileName = "AI-REELS-STUDIO.mp4";
+      } catch (conversionError) {
+        console.warn("MP4 conversion unavailable; keeping WebM:", conversionError);
+        setStatus("تعذر تحويل MP4 على هاد الجهاز. غادي نعطيك WebM جاهز.");
+      }
+      if (!finalBlob.size) throw new Error("فشل إنشاء الملف النهائي.");
+      if (outputUrl) URL.revokeObjectURL(outputUrl);
+      outputUrl = URL.createObjectURL(finalBlob);
+      videoPreview.src = outputUrl;
+      videoPreview.hidden = false;
+      videoPreview.load();
+      download.href = outputUrl;
+      download.download = fileName;
+      download.textContent = "⬇ تحميل " + fileName;
+      download.hidden = false;
+      setProgress(100);
+      setStatus("الريل واجد. " + fileName + " · " + Math.round(finalBlob.size / 1024 / 1024 * 10) / 10 + " MB");
+      window.dispatchEvent(new CustomEvent("aivsp:video-ready", { detail: { blob: finalBlob, name: fileName } }));
+    } catch (error) {
+      console.error("Reel render failed:", error);
+      setStatus("تعذر تركيب الفيديو: " + error.message);
+      setProgress(0);
+    } finally {
+      stream?.getTracks().forEach(track => track.stop());
+      audioStream?.getTracks().forEach(track => track.stop());
+      if (audioContext) await audioContext.close().catch(() => {});
+      if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+      renderBusy = false;
+      renderButton.disabled = !activePlan || !activeImages.length;
+      generateButton.disabled = false;
+    }
+  }
+
+  connectButton?.addEventListener("click", () => {
+    document.querySelector('a[href="#automationStudio"]')?.click();
+    setStatus("تأكد من تسجيل الدخول في Automation Studio، ثم ارجع لإنشاء الريل.");
+  });
+  generateButton.addEventListener("click", createReelPlan);
+  renderButton.addEventListener("click", renderReel);
+  audioInput?.addEventListener("change", () => {
+    const file = audioInput.files?.[0];
+    setStatus(file ? "تم اختيار الصوت: " + file.name + " — غادي ندمجوه مع الريل." : "ما تختارش ملف صوتي.");
+  });
+
+  window.addEventListener("beforeunload", () => {
+    if (outputUrl) URL.revokeObjectURL(outputUrl);
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    ffmpegInstance?.terminate?.();
+  });
+})();
