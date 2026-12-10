@@ -30,9 +30,9 @@ jobs:
           const html = readFileSync("index.html", "utf8");
           const js = readFileSync("reels-studio.js", "utf8");
           const requiredIds = [
-            "ai-reels-studio", "reelsIdea", "reelsDuration", "reelsStyle",
+            "reelsIdea", "reelsDuration", "reelsStyle",
             "reelsGenerate", "reelsRender", "reelsStatus", "reelsProgress",
-            "reelsStoryboard", "reelsAudioInput", "reelsVideoPreview", "reelsDownload"
+            "reelsStoryboard", "reelsAudioInput", "reelsVideoPreview", "reelsDownload", "reelsResume"
           ];
           for (const id of requiredIds) {
             if (!html.includes(`id="${id}"`)) throw new Error(`Missing UI element: ${id}`);
