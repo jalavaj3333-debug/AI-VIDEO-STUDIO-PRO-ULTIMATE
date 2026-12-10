@@ -8,6 +8,7 @@
 
   const API = "https://ai-video-studio-automation.jalavaj-3333.workers.dev";
   const SESSION_KEY = "avs_cloud_session";
+  const TASK_KEY = "avs_reels_pending_task";
   const $ = id => document.getElementById(id);
 
   const ideaInput = $("reelsIdea");
@@ -182,6 +183,7 @@
       });
       activeTaskId = data.task?.id;
       if (!activeTaskId) throw new Error("ما توصلناش بمعرّف المهمة.");
+      sessionStorage.setItem(TASK_KEY, activeTaskId);
       setStatus("تسجلات المهمة بنجاح. كنستناو المحرك السحابي (كيخدم حسب الجدولة كل 5 دقايق).");
       const plan = await waitForTask(activeTaskId);
       const readyImages = plan.images.filter(item => item.status === "completed" && item.media_url);
@@ -191,6 +193,7 @@
       }
       activePlan = plan;
       activeImages = readyImages;
+      sessionStorage.removeItem(TASK_KEY);
       renderStoryboard(plan);
       renderImages(plan.images);
       renderButton.disabled = false;
@@ -199,6 +202,44 @@
     } catch (error) {
       console.error("AI Reels Studio:", error);
       setStatus("تعذر إنشاء الريل: " + error.message);
+      setProgress(0);
+    } finally {
+      generateButton.disabled = false;
+    }
+  }
+
+  async function resumeLastTask() {
+    if (renderBusy) return;
+    const taskId = sessionStorage.getItem(TASK_KEY);
+    if (!taskId) {
+      setStatus("ما كايناش مهمة سابقة محفوظة فهاد الجلسة.");
+      return;
+    }
+    if (!getToken()) {
+      setStatus("سجل الدخول من Automation Studio أولاً باش نرجعو للمهمة.");
+      return;
+    }
+    generateButton.disabled = true;
+    renderButton.disabled = true;
+    setProgress(10);
+    setStatus("كنرجعو نفحصو المهمة السابقة…");
+    try {
+      const plan = await waitForTask(taskId);
+      const readyImages = (plan.images || []).filter(item =>
+        item.status === "completed" && item.media_url
+      );
+      if (!readyImages.length) throw new Error("المهمة سالات ولكن ما فيها حتى صورة صالحة.");
+      activePlan = plan;
+      activeImages = readyImages;
+      activeTaskId = taskId;
+      sessionStorage.removeItem(TASK_KEY);
+      renderStoryboard(plan);
+      renderImages(plan.images || []);
+      renderButton.disabled = false;
+      setProgress(80);
+      setStatus("رجعنا المهمة بنجاح: " + readyImages.length + " مشهد واجد للتركيب.");
+    } catch (error) {
+      setStatus("تعذر استرجاع المهمة: " + error.message + " تقدر تعاود المحاولة.");
       setProgress(0);
     } finally {
       generateButton.disabled = false;
@@ -461,6 +502,7 @@
     setStatus("تأكد من تسجيل الدخول في Automation Studio، ثم ارجع لإنشاء الريل.");
   });
   generateButton.addEventListener("click", createReelPlan);
+  $("reelsResume")?.addEventListener("click", resumeLastTask);
   renderButton.addEventListener("click", renderReel);
   audioInput?.addEventListener("change", () => {
     const file = audioInput.files?.[0];
