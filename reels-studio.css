@@ -1,4 +1,5 @@
 /* AI Reels Studio — black & gold */
+#ai-reels-studio [hidden]{display:none!important}
 #ai-reels-studio .reels-panel{background:linear-gradient(145deg,#171717,#0c0c0c);border:1px solid rgba(214,177,95,.28);border-radius:18px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.22)}
 #ai-reels-studio .reels-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 #ai-reels-studio label{display:flex;flex-direction:column;gap:8px;color:#ead9b0;font-weight:700}
