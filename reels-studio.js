@@ -284,6 +284,8 @@
       import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js"),
       ensureFFmpeg()
     ]);
+    await ffmpeg.deleteFile("reels-input.webm").catch(() => {});
+    await ffmpeg.deleteFile("reels-output.mp4").catch(() => {});
     await ffmpeg.writeFile("reels-input.webm", await fetchFile(webmBlob));
     await ffmpeg.exec([
       "-i", "reels-input.webm",
@@ -291,7 +293,8 @@
       "-preset", "ultrafast",
       "-pix_fmt", "yuv420p",
       "-movflags", "+faststart",
-      "-an",
+      "-c:a", "aac",
+      "-b:a", "128k",
       "reels-output.mp4"
     ]);
     const bytes = await ffmpeg.readFile("reels-output.mp4");
@@ -385,7 +388,8 @@
           ctx.fillStyle = "rgba(0,0,0," + Math.max(0, alpha) + ")";
           ctx.fillRect(0, 0, width, height);
         }
-        const scene = narration[sceneIndex] || {};
+        const sourceSceneIndex = Math.max(0, Number(activeImages[sceneIndex]?.scene || sceneIndex + 1) - 1);
+        const scene = narration[sourceSceneIndex] || {};
         drawCaptions(ctx, scene.narration || "", width, height);
         if (scene.on_screen_text) {
           ctx.save();
