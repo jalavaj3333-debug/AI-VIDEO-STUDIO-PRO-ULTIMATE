@@ -422,6 +422,7 @@ async function buildVideoPlan(task, payload, env) {
       "Start with a compelling hook in the first scene and end with a memorable payoff.",
       "Keep narration concise enough to fit the target duration.",
       "Make every scene visually distinct, coherent, and suitable for a vertical social video.",
+      "Keep recurring characters visually consistent across scenes; repeat stable appearance and clothing details in each relevant visual prompt.",
       "If the requested language includes Moroccan Darija, write ALL narration in natural everyday Moroccan Darija using Arabic script. Do not switch to Modern Standard Arabic, French, or English.",
       "For Moroccan stories, use believable Moroccan names, dialogue, places, and cultural details only when relevant to the requested idea.",
       "Do not switch to an unrelated topic. Do not reuse a generic ocean or nature script unless that is the requested topic."
