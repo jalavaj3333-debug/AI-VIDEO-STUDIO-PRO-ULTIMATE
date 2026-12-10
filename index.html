@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="interface-refresh.css">
     <link rel="stylesheet" href="studio-pro-redesign.css">
+    <link rel="stylesheet" href="reels-studio.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -37,6 +38,7 @@
                 <span class="menu-group-title">CREATE</span>
                 <a href="#create" class="menu-item"><span>✦</span> إنشاء فيديو</a>
                 <a href="#text-to-video" class="menu-item"><span>✍</span> Text to Video</a>
+                <a href="#ai-reels-studio" class="menu-item"><span>🎬</span> AI Reels Studio</a>
                 <a href="#image-to-video" class="menu-item"><span>▧</span> Image to Video</a>
             </div>
             <div class="menu-group">
@@ -380,6 +382,58 @@
                     <button id="exportVideo" type="button" disabled>تصدير الفيديو</button>
                     <a id="textVideoDownload" hidden download="AI-TEXT-TO-VIDEO.webm">⬇ تحميل الفيديو</a>
                 </div>
+            </div>
+        </section>
+
+        <!-- AI REELS STUDIO -->
+        <section class="section pro-creator" id="ai-reels-studio">
+            <div class="section-heading">
+                <div>
+                    <h2>🎬 AI Reels Studio</h2>
+                    <p>صايب Reel عمودي من الفكرة حتى للفيديو النهائي، مباشرة داخل الموقع وبلا Google Flow.</p>
+                </div>
+            </div>
+            <div class="reels-panel">
+                <label for="reelsIdea">شنو هي فكرة الريل؟</label>
+                <textarea id="reelsIdea" maxlength="5000" placeholder="مثال: قصة مشوقة على شاب مغربي لقى رسالة غامضة قدام باب دارهم..."></textarea>
+                <div class="reels-form-grid">
+                    <label for="reelsDuration">مدة الريل
+                        <select id="reelsDuration">
+                            <option value="30">30 ثانية</option>
+                            <option value="45">45 ثانية</option>
+                            <option value="60">60 ثانية</option>
+                        </select>
+                    </label>
+                    <label for="reelsStyle">ستايل الفيديو
+                        <select id="reelsStyle">
+                            <option value="cinematic">سينمائي واقعي</option>
+                            <option value="suspense">تشويق وغموض</option>
+                            <option value="comedy">كوميديا مغربية</option>
+                            <option value="documentary">وثائقي</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="reels-actions">
+                    <button id="reelsGenerate" type="button">✨ أنشئ القصة والمشاهد</button>
+                    <button id="reelsConnect" class="secondary" type="button">ربط حساب GitHub / Automation</button>
+                </div>
+                <div class="reels-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div id="reelsProgress"></div>
+                </div>
+                <p id="reelsStatus" aria-live="polite">سجل الدخول من Automation Studio، كتب الفكرة، ومن بعد بدا إنشاء الريل.</p>
+                <div id="reelsStoryboard"></div>
+                <div class="reels-form-grid">
+                    <label for="reelsAudioInput">موسيقى أو تعليق صوتي اختياري
+                        <input id="reelsAudioInput" type="file" accept="audio/*">
+                    </label>
+                    <p class="reels-note">التعليق النصي كيتعرض كترجمة داخل الفيديو. توليد ملف صوتي تلقائي بالدارجة مازال ما مربوطش بمزوّد صوت؛ تقدر تضيف تسجيلك أو موسيقى من جهازك.</p>
+                </div>
+                <div class="reels-actions">
+                    <button id="reelsRender" type="button" disabled>🎞 ركّب الفيديو النهائي</button>
+                    <a id="reelsDownload" class="reels-download" hidden download>⬇ تحميل الفيديو</a>
+                </div>
+                <video id="reelsVideoPreview" controls playsinline hidden></video>
+                <p class="reels-note">ملاحظة تقنية: الصور كتتولد بمحرك FLUX الموجود فـ Cloudflare، ومن بعد كيتحرك الكادر سينمائياً وكيتركب الفيديو. هاد النسخة ما كتدّعيش تحريك أجسام الشخصيات بالذكاء الاصطناعي. صيغة MP4 كتحتاج نجاح تحويل FFmpeg على الجهاز؛ وإلا كيتوفر WebM.</p>
             </div>
         </section>
 
@@ -899,6 +953,7 @@
 <script src="audio-editor.js"></script>
 <script src="auto-montage.js"></script>
 <script src="text-to-video.js"></script>
+<script type="module" src="reels-studio.js"></script>
 <script src="image-to-video.js"></script>
 <script src="ai-tools-hub.js"></script>
 <script src="prompt-builder.js"></script>
