@@ -32,11 +32,15 @@ jobs:
           const requiredIds = [
             "reelsIdea", "reelsDuration", "reelsStyle",
             "reelsGenerate", "reelsRender", "reelsStatus", "reelsProgress",
-            "reelsStoryboard", "reelsAudioInput", "reelsVideoPreview", "reelsDownload", "reelsResume"
+            "reelsStoryboard", "reelsAudioInput", "reelsRecordVoice", "reelsStopVoice",
+            "reelsVoicePreview", "reelsVoiceStatus", "reelsVideoPreview", "reelsDownload", "reelsResume"
           ];
           for (const id of requiredIds) {
             if (!html.includes(`id="${id}"`)) throw new Error(`Missing UI element: ${id}`);
             if (!js.includes(id)) throw new Error(`Missing JavaScript wiring: ${id}`);
+          }
+          for (const feature of ["openVoiceLibrary", "saveVoiceLocally", "restoreVoiceLocally", "startVoiceRecording"]) {
+            if (!js.includes(feature)) throw new Error(`Missing local voice feature: ${feature}`);
           }
           if (!html.includes('src="reels-studio.js"')) throw new Error("Reels Studio module is not loaded.");
           if (!html.includes('href="reels-studio.css"')) throw new Error("Reels Studio stylesheet is not loaded.");
