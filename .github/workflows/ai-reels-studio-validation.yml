@@ -1,0 +1,44 @@
+name: AI Reels Studio validation
+
+on:
+  push:
+    branches:
+      - feature/ai-reels-studio
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check reels-studio.js
+          node --check cloudflare-worker-automation/src/index.js
+
+      - name: Verify Reels Studio interface wiring
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const html = readFileSync("index.html", "utf8");
+          const js = readFileSync("reels-studio.js", "utf8");
+          const requiredIds = [
+            "ai-reels-studio", "reelsIdea", "reelsDuration", "reelsStyle",
+            "reelsGenerate", "reelsRender", "reelsStatus", "reelsProgress",
+            "reelsStoryboard", "reelsAudioInput", "reelsVideoPreview", "reelsDownload"
+          ];
+          for (const id of requiredIds) {
+            if (!html.includes(`id="${id}"`)) throw new Error(`Missing UI element: ${id}`);
+            if (!js.includes(id)) throw new Error(`Missing JavaScript wiring: ${id}`);
+          }
+          if (!html.includes('src="reels-studio.js"')) throw new Error("Reels Studio module is not loaded.");
+          if (!html.includes('href="reels-studio.css"')) throw new Error("Reels Studio stylesheet is not loaded.");
+          console.log("Reels Studio interface wiring checks passed.");
+          NODE
