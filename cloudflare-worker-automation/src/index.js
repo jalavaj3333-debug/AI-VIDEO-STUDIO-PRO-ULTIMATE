@@ -416,10 +416,14 @@ async function buildVideoPlan(task, payload, env) {
       '{"title":"...","scenes":[{"narration":"...","visual":"...","on_screen_text":"..."}]}',
       `Topic/idea: ${idea}`,
       `Language: ${language}`,
+      `Video style: ${String(payload.style || "cinematic").slice(0, 50)}`,
       `Target duration: ${duration} seconds`,
       `Create exactly ${sceneCount} scenes, with narration and visual descriptions relevant to THIS topic.`,
+      "Start with a compelling hook in the first scene and end with a memorable payoff.",
       "Keep narration concise enough to fit the target duration.",
       "Make every scene visually distinct, coherent, and suitable for a vertical social video.",
+      "If the requested language includes Moroccan Darija, write ALL narration in natural everyday Moroccan Darija using Arabic script. Do not switch to Modern Standard Arabic, French, or English.",
+      "For Moroccan stories, use believable Moroccan names, dialogue, places, and cultural details only when relevant to the requested idea.",
       "Do not switch to an unrelated topic. Do not reuse a generic ocean or nature script unless that is the requested topic."
     ].join("\n");
 
@@ -429,7 +433,7 @@ async function buildVideoPlan(task, payload, env) {
         messages: [
           {
             role: "system",
-            content: "You are an expert multilingual video writer and storyboard artist. Follow the requested topic and output valid JSON only."
+            content: "You are an expert short-form video writer and storyboard artist. Follow the requested topic, style, duration, and language exactly. When Moroccan Darija is requested, use natural Moroccan Darija in Arabic script for every narration line. Output valid JSON only."
           },
           { role: "user", content: prompt }
         ],
