@@ -11,6 +11,7 @@
   const TASK_KEY = "avs_reels_pending_task";
   const $ = id => document.getElementById(id);
 
+  const reelsSection = $("ai-reels-studio");
   const ideaInput = $("reelsIdea");
   const durationInput = $("reelsDuration");
   const styleInput = $("reelsStyle");
@@ -25,7 +26,7 @@
   const download = $("reelsDownload");
   const videoPreview = $("reelsVideoPreview");
 
-  if (!ideaInput || !generateButton || !renderButton || !status) return;
+  if (!reelsSection || !ideaInput || !generateButton || !renderButton || !status) return;
 
   let activeTaskId = null;
   let activePlan = null;
