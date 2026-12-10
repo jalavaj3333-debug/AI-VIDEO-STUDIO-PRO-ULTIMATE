@@ -19,6 +19,10 @@
   const renderButton = $("reelsRender");
   const connectButton = $("reelsConnect");
   const audioInput = $("reelsAudioInput");
+  const recordVoiceButton = $("reelsRecordVoice");
+  const stopVoiceButton = $("reelsStopVoice");
+  const voicePreview = $("reelsVoicePreview");
+  const voiceStatus = $("reelsVoiceStatus");
   const status = $("reelsStatus");
   const progress = $("reelsProgress");
   const storyboard = $("reelsStoryboard");
@@ -35,8 +39,125 @@
   let outputUrl = null;
   let audioUrl = null;
   let ffmpegInstance = null;
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let recordedVoiceBlob = null;
 
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  function openVoiceLibrary() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        reject(new Error("التخزين المحلي غير مدعوم فهاد المتصفح."));
+        return;
+      }
+      const request = indexedDB.open("avs-reels-voice-library", 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("clips")) {
+          request.result.createObjectStore("clips");
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("تعذر فتح مكتبة الصوت."));
+    });
+  }
+
+  async function saveVoiceLocally(blob) {
+    const db = await openVoiceLibrary();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction("clips", "readwrite");
+      transaction.objectStore("clips").put({ blob, savedAt: Date.now() }, "default");
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error("تعذر حفظ التسجيل."));
+      transaction.onabort = () => reject(transaction.error || new Error("توقف حفظ التسجيل."));
+    });
+    db.close();
+  }
+
+  async function restoreVoiceLocally() {
+    try {
+      const db = await openVoiceLibrary();
+      const saved = await new Promise((resolve, reject) => {
+        const request = db.transaction("clips", "readonly").objectStore("clips").get("default");
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      if (!saved?.blob) return;
+      recordedVoiceBlob = saved.blob;
+      if (voicePreview) {
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        audioUrl = URL.createObjectURL(recordedVoiceBlob);
+        voicePreview.src = audioUrl;
+        voicePreview.hidden = false;
+      }
+      if (voiceStatus) voiceStatus.textContent = "كاين تسجيل صوتي محفوظ محلياً؛ تقدر تستعملو فهاد الريل.";
+    } catch (error) {
+      console.warn("Local voice library unavailable:", error);
+      if (voiceStatus) voiceStatus.textContent = "التسجيل المحلي غير متاح: " + error.message;
+    }
+  }
+
+  async function startVoiceRecording() {
+    if (voiceRecorder && voiceRecorder.state !== "inactive") return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      if (voiceStatus) voiceStatus.textContent = "الميكروفون ما مدعومش. استعمل ملف صوتي من الجهاز.";
+      return;
+    }
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceChunks = [];
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]
+        .find(type => MediaRecorder.isTypeSupported(type));
+      voiceRecorder = new MediaRecorder(voiceStream, mimeType ? { mimeType } : undefined);
+      voiceRecorder.ondataavailable = event => {
+        if (event.data?.size) voiceChunks.push(event.data);
+      };
+      voiceRecorder.onerror = () => {
+        if (voiceStatus) voiceStatus.textContent = "وقع خطأ أثناء التسجيل.";
+      };
+      voiceRecorder.onstop = async () => {
+        const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || "audio/webm" });
+        voiceStream?.getTracks().forEach(track => track.stop());
+        voiceStream = null;
+        if (!blob.size) {
+          if (voiceStatus) voiceStatus.textContent = "التسجيل فارغ؛ عاود المحاولة.";
+          return;
+        }
+        try {
+          await saveVoiceLocally(blob);
+          recordedVoiceBlob = blob;
+          if (voicePreview) {
+            if (audioUrl) URL.revokeObjectURL(audioUrl);
+            audioUrl = URL.createObjectURL(blob);
+            voicePreview.src = audioUrl;
+            voicePreview.hidden = false;
+          }
+          if (voiceStatus) voiceStatus.textContent = "تسجّل الصوت وتحفظ محلياً بنجاح. غادي نستعملوه فالفيديو إلا ما اخترتيش ملف آخر.";
+        } catch (error) {
+          recordedVoiceBlob = blob;
+          if (voiceStatus) voiceStatus.textContent = "التسجيل واجد لهاد الجلسة، ولكن تعذر حفظو محلياً: " + error.message;
+        }
+        if (recordVoiceButton) recordVoiceButton.disabled = false;
+        if (stopVoiceButton) stopVoiceButton.disabled = true;
+      };
+      voiceRecorder.start(250);
+      if (recordVoiceButton) recordVoiceButton.disabled = true;
+      if (stopVoiceButton) stopVoiceButton.disabled = false;
+      if (voiceStatus) voiceStatus.textContent = "كنسجلو دابا… هضر بوضوح، ومن بعد ضغط على وقف وحفظ التسجيل.";
+    } catch (error) {
+      voiceStream?.getTracks().forEach(track => track.stop());
+      voiceStream = null;
+      if (voiceStatus) voiceStatus.textContent = "ما قدرناش نوصلو للميكروفون: " + error.message;
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (voiceRecorder && voiceRecorder.state !== "inactive") {
+      voiceRecorder.stop();
+    }
+  }
   const setStatus = message => { status.textContent = message; };
   const setProgress = value => {
     const n = Math.max(0, Math.min(100, Number(value) || 0));
@@ -373,7 +494,10 @@
       if (!ctx) throw new Error("تعذر إنشاء مساحة تركيب الفيديو.");
 
       stream = canvas.captureStream(fps);
-      const audioFile = audioInput?.files?.[0];
+      const selectedAudio = audioInput?.files?.[0];
+      const audioFile = selectedAudio?.type?.startsWith("audio/")
+        ? selectedAudio
+        : recordedVoiceBlob;
       if (audioFile && audioFile.type.startsWith("audio/")) {
         audioObjectUrl = URL.createObjectURL(audioFile);
         audioElement = new Audio();
@@ -505,10 +629,13 @@
   generateButton.addEventListener("click", createReelPlan);
   $("reelsResume")?.addEventListener("click", resumeLastTask);
   renderButton.addEventListener("click", renderReel);
+  recordVoiceButton?.addEventListener("click", startVoiceRecording);
+  stopVoiceButton?.addEventListener("click", stopVoiceRecording);
   audioInput?.addEventListener("change", () => {
     const file = audioInput.files?.[0];
-    setStatus(file ? "تم اختيار الصوت: " + file.name + " — غادي ندمجوه مع الريل." : "ما تختارش ملف صوتي.");
+    setStatus(file ? "تم اختيار الصوت: " + file.name + " — غادي نعتمدو عليه بدل التسجيل المحفوظ." : "غادي نستعملو التسجيل الصوتي المحلي إلا كان محفوظ.");
   });
+  restoreVoiceLocally();
 
   window.addEventListener("beforeunload", () => {
     if (outputUrl) URL.revokeObjectURL(outputUrl);
