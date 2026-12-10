@@ -424,10 +424,18 @@
                 <p id="reelsStatus" aria-live="polite">سجل الدخول من Automation Studio، كتب الفكرة، ومن بعد بدا إنشاء الريل.</p>
                 <div id="reelsStoryboard"></div>
                 <div class="reels-form-grid">
-                    <label for="reelsAudioInput">موسيقى أو تعليق صوتي اختياري
+                    <label for="reelsAudioInput">موسيقى أو تعليق صوتي من الجهاز
                         <input id="reelsAudioInput" type="file" accept="audio/*">
                     </label>
-                    <p class="reels-note">التعليق النصي كيتعرض كترجمة داخل الفيديو. توليد ملف صوتي تلقائي بالدارجة مازال ما مربوطش بمزوّد صوت؛ تقدر تضيف تسجيلك أو موسيقى من جهازك.</p>
+                    <div>
+                        <p class="reels-note">أو سجّل تعليقك بصوتك مباشرة من الميكروفون. التسجيل كيبقى محفوظ محلياً فهاد المتصفح باش تعاود تستعملو.</p>
+                        <div class="reels-actions">
+                            <button id="reelsRecordVoice" type="button" class="secondary">🎙 سجّل صوتي</button>
+                            <button id="reelsStopVoice" type="button" class="secondary" disabled>⏹ وقف وحفظ التسجيل</button>
+                        </div>
+                        <audio id="reelsVoicePreview" controls hidden></audio>
+                        <p id="reelsVoiceStatus" class="reels-note" aria-live="polite">ما كاين حتى تسجيل محفوظ حالياً.</p>
+                    </div>
                 </div>
                 <div class="reels-actions">
                     <button id="reelsRender" type="button" disabled>🎞 ركّب الفيديو النهائي</button>
