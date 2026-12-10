@@ -513,8 +513,11 @@
           const source = audioContext.createMediaElementSource(audioElement);
           const destination = audioContext.createMediaStreamDestination();
           source.connect(destination);
-          source.connect(audioContext.destination);
-          destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+          audioStream = destination.stream;
+          audioStream.getAudioTracks().forEach(track => stream.addTrack(track));
+        }
+        if (!stream.getAudioTracks().length) {
+          throw new Error("هاد المتصفح ما قدرش يدمج الصوت فالفيديو. جرّب Chrome حديث أو اختار ملف صوتي بصيغة MP3 أو WAV.");
         }
       }
 
@@ -534,7 +537,12 @@
       const narration = activePlan.script || [];
       if (audioElement) {
         audioElement.currentTime = 0;
-        await audioElement.play().catch(() => {});
+        if (audioContext?.state === "suspended") await audioContext.resume();
+        try {
+          await audioElement.play();
+        } catch {
+          throw new Error("تعذر تشغيل التعليق الصوتي. عاود الضغط على تركيب الفيديو أو اختار ملف صوتي آخر.");
+        }
       }
       recorder.start(500);
       const startTime = performance.now();
