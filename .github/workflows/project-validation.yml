@@ -7,6 +7,7 @@ on:
       - automation-quality-checks
       - dynamic-ai-video-script
       - local-voice-phrase-bank
+      - ai-video-studio-pro-ultimate-dev
   pull_request:
     branches:
       - main
