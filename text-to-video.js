@@ -591,6 +591,58 @@
     });
   }
 
+  // Import a completed cloud storyboard directly into Text to Video.
+  // This reuses the existing scene-card editor without generating the script twice.
+  window.addEventListener('avs:import-video-plan', event => {
+    if (busy) {
+      say('انتظر حتى تسالي عملية التوليد الحالية قبل استيراد خطة جديدة.');
+      return;
+    }
+
+    const plan = event.detail && typeof event.detail === 'object' ? event.detail : {};
+    const scriptItems = Array.isArray(plan.script) ? plan.script : [];
+    const storyboardItems = Array.isArray(plan.storyboard) ? plan.storyboard : [];
+
+    if (!scriptItems.length) {
+      say('الخطة السحابية ما فيها حتى مشهد صالح للاستيراد.');
+      return;
+    }
+
+    scenes.forEach(scene => {
+      if (scene.imageUrl) URL.revokeObjectURL(scene.imageUrl);
+    });
+
+    scenes = scriptItems.slice(0, MAX_SCENES).map((item, index) => {
+      const storyboard = storyboardItems[index] || {};
+      const narration = cleanText(item.narration || item.arabicText || storyboard.narration || '');
+      const visualPrompt = String(
+        storyboard.visual_prompt || storyboard.visual || item.visual || item.englishPrompt || ''
+      ).trim();
+      const analysis = analyzeScene(narration, visualPrompt, index);
+
+      return {
+        text: narration,
+        visualPrompt,
+        visualDescription: analysis.visualDescription,
+        prompt: analysis.prompt,
+        image: null,
+        imageUrl: null,
+        audioFile: null
+      };
+    }).filter(scene => scene.text || scene.visualPrompt);
+
+    if (!scenes.length) {
+      say('لم يتم العثور على مشاهد تحتوي على نص أو وصف بصري.');
+      return;
+    }
+
+    script.value = scenes.map(scene => scene.text).filter(Boolean).join('\\n');
+    renderCards();
+    updateExportButton();
+    setProgress(15, 'تم استيراد ' + scenes.length + ' مشاهد من Automation Studio. أضف الصور أو ارفعها لكل مشهد، ثم أرفق الصوت وصدّر الفيديو.');
+    document.getElementById('text-to-video')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
   function updateExportButton() {
     exportBtn.disabled = !scenes.some(scene =>
       scene.image?.complete &&
