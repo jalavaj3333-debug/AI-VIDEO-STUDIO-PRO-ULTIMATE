@@ -78,8 +78,10 @@
   }
 
   function splitSentences(text) {
+    // Split at sentence endings and Arabic semicolons; keep commas inside clauses
+    // so a short pause does not accidentally create a separate scene.
     return text
-      .split(/(?<=[.!؟?])\s+/u)
+      .split(/(?<=[.!؟?؛;])\s+/u)
       .map(part => part.trim())
       .filter(Boolean);
   }
@@ -812,12 +814,25 @@
 
       if (row) rows.push(row);
 
+      // Render every subtitle row in timed pages instead of silently
+      // dropping everything after the first five lines.
+      const rowsPerPage = 5;
+      const pageCount = Math.max(1, Math.ceil(rows.length / rowsPerPage));
+      const normalizedTime = Math.max(0, Math.min(0.999999, Number(time) || 0));
+      const pageIndex = Math.min(
+        pageCount - 1,
+        Math.floor(normalizedTime * pageCount)
+      );
+      const visibleRows = rows.slice(
+        pageIndex * rowsPerPage,
+        (pageIndex + 1) * rowsPerPage
+      );
       const lineHeight = Math.max(38, width * 0.055);
       const start =
         height * 0.70 -
-        (Math.min(rows.length, 5) * lineHeight) / 2;
+        (visibleRows.length * lineHeight) / 2;
 
-      rows.slice(0, 5).forEach((line, i) => {
+      visibleRows.forEach((line, i) => {
         ctx.fillText(line, width / 2, start + i * lineHeight);
       });
 
