@@ -412,7 +412,7 @@ async function buildVideoPlan(task, payload, env) {
       throw new Error("Workers AI binding is missing; cannot generate a topic-specific script.");
     }
 
-    const sceneCount = Math.min(12, Math.max(3, Math.ceil(duration / clipDuration)));
+    const sceneCount = Math.min(12, Math.max(1, Math.ceil(duration / clipDuration)));
     const prompt = [
       "Create an original, engaging short-form video script and storyboard.",
       "The result MUST be valid JSON only, with no Markdown fences or commentary.",
