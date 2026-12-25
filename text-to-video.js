@@ -25,7 +25,10 @@
   const CLIENT_AGENT = 'AI-Video-Studio-Pro:2.0';
 
   const MAX_SCENES = 12;
+  // Hard ceiling: at most 12 image API requests per generation run.
+  const MAX_IMAGE_REQUESTS = 12;
   const MAX_RETRIES = 3;
+  let imageRequestsUsed = 0;
   const POLL_INTERVAL = 3000;
   const MAX_WAIT = 180;
 
@@ -250,6 +253,11 @@
       throw new Error('خاصنا نكملو إعداد Cloudflare Worker أولاً.');
     }
 
+    if (imageRequestsUsed >= MAX_IMAGE_REQUESTS) {
+      throw new Error('وصلنا للحد الأقصى ديال 12 طلب صورة فهاد العملية.');
+    }
+
+    imageRequestsUsed++;
     const [width, height] = ratioSize();
     const response = await fetch(IMAGE_API_URL, {
       method: 'POST',
@@ -274,7 +282,7 @@
     return await createLocalImage(body.image);
   }
 
-  async function loadSceneImage(scene, index) {
+  async function loadSceneImage(scene, index, remainingScenes) {
     let lastError;
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -292,9 +300,15 @@
         lastError = error;
         console.error(`Scene ${index + 1}, attempt ${attempt}:`, error);
 
-        if (attempt < MAX_RETRIES) {
+        // Preserve one initial request slot for every remaining scene.
+        const retryBudgetAvailable =
+          imageRequestsUsed < MAX_IMAGE_REQUESTS - remainingScenes;
+
+        if (attempt < MAX_RETRIES && retryBudgetAvailable) {
           say(`المشهد ${index + 1}: تعذر التوليد، إعادة المحاولة...`);
           await wait(2000);
+        } else {
+          break;
         }
       }
     }
@@ -606,6 +620,7 @@
 
     let success = 0;
     let failed = 0;
+    imageRequestsUsed = 0;
 
     try {
       for (let i = 0; i < scenes.length; i++) {
@@ -625,7 +640,7 @@
         );
 
         try {
-          await loadSceneImage(scenes[i], i);
+          await loadSceneImage(scenes[i], i, scenes.length - i - 1);
 
           const preview = card?.querySelector('img');
 
@@ -769,10 +784,10 @@
       ctx.fillStyle = '#fff';
 
       const subtitleText = String(scene.text || '')
-        .replace(/^\\s*#{1,6}\\s*/gm, '')
-        .replace(/\\*\\*(.*?)\\*\\*/g, '$1')
-        .replace(/^\\s*(?:الصورة|التعليق الصوتي|التعليق الصوتى|الوصف)\\s*[:：]\\s*/gim, '')
-        .replace(/^\\s*(?:المشهد|مشهد)\\s*[0-9٠-٩]+\\s*[-—:]?\\s*/gm, '')
+        .replace(/^\s*#{1,6}\s*/gm, '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/^\s*(?:الصورة|التعليق الصوتي|التعليق الصوتى|الوصف)\s*[:：]\s*/gim, '')
+        .replace(/^\s*(?:المشهد|مشهد)\s*[0-9٠-٩]+\s*[-—:]?\s*/gm, '')
         .replace(/[`*_]/g, '')
         .trim();
 
@@ -781,7 +796,7 @@
       ctx.shadowColor = '#000';
       ctx.shadowBlur = 14;
 
-      const words = subtitleText.split(/\\s+/);
+      const words = subtitleText.split(/\s+/);
       const rows = [];
       let row = '';
 
