@@ -1665,7 +1665,11 @@ async function handleRequest(request, env) {
 
 
 
-  if (path === "/api/generate-script" && request.method === "POST") {\n    return handleGenerateScript(request, env, origin);\n  }\n\n  if (path === "/api/tasks" && request.method === "GET") {
+  if (path === "/api/generate-script" && request.method === "POST") {
+    return handleGenerateScript(request, env, origin);
+  }
+
+  if (path === "/api/tasks" && request.method === "GET") {
 
     const result = await handleTasksGet(request, env);
 
