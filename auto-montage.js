@@ -127,6 +127,38 @@ document.addEventListener("DOMContentLoaded", () => {
         };
     }
 
+    // Add gentle Ken Burns movement to still images instead of leaving
+    // generated artwork completely static. Alternate pan directions so a
+    // sequence does not feel like the same zoom repeated on every scene.
+    function getStillImageMotionFilter(index, duration, fps, width, height) {
+        const frameCount = Math.max(1, Math.ceil(duration * fps));
+        const progress = `min(on/${frameCount},1)`;
+        const centeredX = "iw/2-(iw/zoom/2)";
+        const centeredY = "ih/2-(ih/zoom/2)";
+        let x = centeredX;
+        let y = centeredY;
+
+        switch (index % 4) {
+            case 0:
+                x = `(iw-iw/zoom)*${progress}`;
+                break;
+            case 1:
+                x = `(iw-iw/zoom)*(1-${progress})`;
+                break;
+            case 2:
+                y = `(ih-ih/zoom)*${progress}`;
+                break;
+            default:
+                y = `(ih-ih/zoom)*(1-${progress})`;
+                break;
+        }
+
+        return (
+            `zoompan=z='min(zoom+0.0002,1.06)':d=1:` +
+            `s=${width}x${height}:fps=${fps}:x='${x}':y='${y}'`
+        );
+    }
+
     function validateClips(clips) {
         if (!Array.isArray(clips) || clips.length === 0) {
             throw new Error("أضف فيديوهات إلى Timeline أولاً.");
@@ -361,13 +393,18 @@ document.addEventListener("DOMContentLoaded", () => {
             const filters = [];
 
             for (let i = 0; i < clips.length; i++) {
+                const isImage = clips[i].file.type.startsWith("image/");
+                const motionFilter = isImage
+                    ? getStillImageMotionFilter(i, durations[i], fps, format.width, format.height) + ","
+                    : `fps=${fps},`;
+
                 filters.push(
                     `[${i}:v:0]` +
                     `trim=duration=${durations[i]},` +
                     `setpts=PTS-STARTPTS,` +
                     `scale=${format.width}:${format.height}:force_original_aspect_ratio=decrease,` +
                     `pad=${format.width}:${format.height}:(ow-iw)/2:(oh-ih)/2,` +
-                    `setsar=1,fps=${fps},format=yuv420p,` +
+                    `setsar=1,${motionFilter}format=yuv420p,` +
                     `settb=AVTB[v${i}]`
                 );
 
