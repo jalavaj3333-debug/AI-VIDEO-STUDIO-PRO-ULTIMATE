@@ -124,6 +124,38 @@
     };
   }
 
+  $("pwRunCloud").addEventListener("click", () => {
+    const source = idea.value.trim();
+    if (!source) {
+      setStatus("كتب الفكرة أولاً باش يبدأ محرك AI الإنتاج.", true);
+      idea.focus();
+      return;
+    }
+    const platformMap = {
+      youtube_shorts: ["youtube_shorts"],
+      instagram_reels: ["instagram_reels"],
+      tiktok: ["tiktok"],
+      facebook_reels: ["facebook_reels"],
+      youtube_long: ["youtube_shorts"]
+    };
+    const event = new CustomEvent("avs:create-studio-job", {
+      detail: {
+        title: projectName.value.trim() || source.slice(0, 100),
+        idea: source,
+        language: dialogue.value === "darija" ? "Moroccan Darija (الدارجة المغربية)" :
+          dialogue.value === "arabic" ? "Arabic" : "No spoken dialogue",
+        duration_seconds: Math.max(10, Math.min(600, Number(duration.value) || 60)),
+        aspect_ratio: ratio.value,
+        platforms: platformMap[platform.value] || ["youtube_shorts"],
+        style: "cinematic realistic",
+        continuity_reference: continuity.value.trim(),
+        motion_style: motion.value
+      }
+    });
+    window.dispatchEvent(event);
+    setStatus("ترسلات الفكرة لمحرك AI السحابي. تأكد من اتصال GitHub في قسم Cloud Automation وتابع المهمة والنتائج هناك.");
+  });
+
   $("pwGenerateScenes").addEventListener("click", () => {
     const source = idea.value.trim();
     if (!source) {
