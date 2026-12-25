@@ -168,11 +168,19 @@
       return;
     }
     const target = $("videoScript");
-    if (target) target.value = idea.value.trim();
+    if (!target) {
+      setStatus("محرر Text to Video غير متاح في هاد الصفحة.", true);
+      return;
+    }
+    target.value = currentScenes.length ? currentScenes.join("\\n\\n") : idea.value.trim();
+    const videoRatio = $("videoRatio");
+    const sceneDuration = $("sceneDuration");
+    if (videoRatio) videoRatio.value = ratio.value;
+    if (sceneDuration) sceneDuration.value = String(Math.min(20, Math.max(2, Number(duration.value) || 8)));
     const link = document.querySelector('.menu-item[href="#text-to-video"]');
     if (link) link.click();
-    else $("text-to-video")?.scrollIntoView({ behavior: "smooth" });
-    setStatus("تنقل السيناريو إلى Text to Video. راجع المشاهد قبل التصدير.");
+    $("text-to-video")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setStatus("تنقل السيناريو والإعدادات إلى Text to Video. اضغط «إنشاء المشاهد» لمراجعة الصور، ثم استعمل التصدير عند الجاهزية.");
   });
 
   $("pwExportJson").addEventListener("click", () => {
