@@ -367,7 +367,7 @@ async function buildVideoPlan(task, payload, env) {
     throw new Error("Video idea is missing or too long.");
   }
 
-  const language = String(payload.language || "English").slice(0, 30);
+  const language = String(payload.language || "English").slice(0, 80);
   const requestedDuration = Number(payload.duration_seconds || 60);
   const duration = Number.isFinite(requestedDuration)
     ? Math.min(Math.max(Math.round(requestedDuration), 10), 600)
@@ -412,7 +412,12 @@ async function buildVideoPlan(task, payload, env) {
       throw new Error("Workers AI binding is missing; cannot generate a topic-specific script.");
     }
 
-    const sceneCount = Math.min(12, Math.max(1, Math.ceil(duration / clipDuration)));
+    const requestedSceneCount = Math.max(1, Math.ceil(duration / clipDuration));
+    const maxSceneCount = 12;
+    if (requestedSceneCount > maxSceneCount) {
+      throw new Error(`This production mode supports up to ${maxSceneCount} scenes. At ${clipDuration}s per clip, the maximum total duration is ${maxSceneCount * clipDuration}s. Shorten the video or increase the clip duration.`);
+    }
+    const sceneCount = requestedSceneCount;
     const prompt = [
       "Create an original, engaging short-form video script and storyboard.",
       "The result MUST be valid JSON only, with no Markdown fences or commentary.",
