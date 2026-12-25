@@ -38,7 +38,17 @@
 
   const say = message => {
     if (status) status.textContent = message;
+    const label = $('textVideoProgressLabel');
+    if (label) label.textContent = message;
   };
+
+  function setProgress(value, message) {
+    const progress = $('textVideoProgress');
+    const label = $('textVideoProgressLabel');
+    if (progress) progress.value = Math.max(0, Math.min(100, value));
+    if (label && message) label.textContent = message;
+    say(message || status?.textContent || '');
+  }
 
   const wait = ms =>
     new Promise(resolve => setTimeout(resolve, ms));
@@ -588,7 +598,7 @@
 
     scenes = [];
 
-    say('المرحلة 1/3: كنحوّل الفكرة إلى سيناريو ومشاهد...');
+    setProgress(5, 'المرحلة 1/4: كتابة السيناريو من الفكرة...');
     try {
       const generatedScenes = await generateScriptFromIdea(raw);
       scenes = generatedScenes.slice(0, MAX_SCENES).map((item, index) => {
@@ -604,6 +614,7 @@
         };
       });
       if (!scenes.length) throw new Error('لم يتم إنشاء أي مشهد صالح.');
+      setProgress(20, 'المرحلة 2/4: السيناريو جاهز. توليد الصور تلقائياً...');
     } catch (error) {
       say('تعذر إنشاء السيناريو: ' + error.message);
       busy = false;
@@ -614,7 +625,7 @@
 
     renderCards();
 
-    say(`المرحلة 2/3: تم إنشاء ${scenes.length} مشاهد. جاري توليد الصور...`);
+    setProgress(20, `المرحلة 2/4: توليد صور ${scenes.length} مشاهد...`);
 
     let success = 0;
     let failed = 0;
@@ -622,6 +633,7 @@
 
     try {
       for (let i = 0; i < scenes.length; i++) {
+        setProgress(20 + ((i / scenes.length) * 55), `توليد الصورة ${i + 1} من ${scenes.length}...`);
         const card = list.children[i];
 
         const imageStatus = card?.querySelector(
@@ -669,15 +681,22 @@
 
       updateExportButton();
 
-      say(
-        `انتهى التحليل: ${success} صورة ناجحة، ` +
-        `${failed} فاشلة من أصل ${scenes.length}.`
-      );
+      setProgress(78, `اكتمل توليد الصور: ${success} ناجحة و${failed} فاشلة. تجهيز الصوت...`);
+      if ('speechSynthesis' in window) {
+        // واجهة المتصفح تسمح بالاستماع، لكنها لا توفر مساراً صوتياً قابلاً للتسجيل داخل MediaRecorder.
+        say('المرحلة 3/4: التعليق الصوتي متاح للمعاينة في المتصفح، لكنه لن يُدمج في ملف WebM بهذه النسخة.');
+      }
 
     } finally {
       busy = false;
       generate.disabled = false;
       updateExportButton();
+      if (success > 0) {
+        setProgress(88, 'المرحلة 4/4: تركيب الفيديو وتصديره تلقائياً...');
+        setTimeout(() => exportBtn.click(), 50);
+      } else {
+        setProgress(0, 'لم تنجح أي صورة؛ راجع اتصال خدمة الصور ثم أعد المحاولة.');
+      }
     }
   });
 
@@ -992,11 +1011,11 @@
         })
       );
 
-      say('تم إنشاء الفيديو بنجاح. حمل الفيديو من الرابط.');
+      setProgress(100, 'اكتمل الفيديو. ملاحظة: الملف الحالي بدون صوت مدمج؛ الصوت متاح للمعاينة فقط. حمل الفيديو من الرابط.');
 
     } catch (error) {
       console.error(error);
-      say('خطأ أثناء التصدير: ' + error.message);
+      setProgress(0, 'خطأ أثناء التصدير: ' + error.message);
 
       if (recorder?.state === 'recording') {
         recorder.stop();
