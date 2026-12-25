@@ -456,6 +456,7 @@
             idea,
             language: detail.language || "Moroccan Darija (الدارجة المغربية)",
             duration_seconds: Number(detail.duration_seconds || 60),
+            scene_duration_seconds: Number(detail.scene_duration_seconds || 8),
             aspect_ratio: detail.aspect_ratio || "9:16",
             format: "short_video",
             platforms: Array.isArray(detail.platforms) && detail.platforms.length
