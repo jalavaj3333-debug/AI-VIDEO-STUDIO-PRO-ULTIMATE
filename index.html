@@ -56,6 +56,7 @@
             </div>
             <div class="menu-group">
                 <span class="menu-group-title">MANAGEMENT</span>
+                <a href="#production-workflow" class="menu-item"><span>✦</span> Unified Production</a>
                 <a href="#projects" class="menu-item"><span>▤</span> مشاريعي</a>
                 <a href="#automationStudio" class="menu-item"><span>⚙</span> Automation Studio</a>
             </div>
@@ -828,6 +829,57 @@
             </div>
         </section>
 
+        <!-- UNIFIED PRODUCTION WORKFLOW -->
+        <section class="section" id="production-workflow">
+            <div class="section-heading">
+                <div>
+                    <h2>✦ Unified Production Workflow</h2>
+                    <p>من الفكرة إلى خطة المشاهد ثم المونتاج والتصدير، بأدوات مجانية ومحلية.</p>
+                </div>
+            </div>
+            <div class="pw-panel">
+                <div class="pw-notice">هاد المركز كينظم السيناريو والمشاهد وكيجهز Prompts. توليد فيديو AI فعلي كيبقى عبر أداة خارجية، وما كاين حتى نشر تلقائي هنا.</div>
+                <form id="productionWorkflowForm">
+                    <div class="pw-fields">
+                        <label>اسم المشروع
+                            <input id="pwProjectName" type="text" maxlength="120" placeholder="مثال: آخر شاهد — الحلقة 1">
+                        </label>
+                        <label>منصة النشر
+                            <select id="pwPlatform">
+                                <option value="youtube_shorts">YouTube Shorts</option>
+                                <option value="instagram_reels">Instagram Reels</option>
+                                <option value="tiktok">TikTok</option>
+                                <option value="facebook_reels">Facebook Reels</option>
+                                <option value="youtube_long">YouTube فيديو طويل</option>
+                            </select>
+                        </label>
+                        <label>نسبة العرض
+                            <select id="pwRatio">
+                                <option value="9:16">9:16 — عمودي</option>
+                                <option value="16:9">16:9 — أفقي</option>
+                                <option value="1:1">1:1 — مربع</option>
+                            </select>
+                        </label>
+                        <label>مدة اللقطة بالثواني
+                            <input id="pwDuration" type="number" min="2" max="60" value="8">
+                        </label>
+                    </div>
+                    <label for="pwIdea">الفكرة أو السيناريو (كل فقرة تتحول إلى مشهد)</label>
+                    <textarea id="pwIdea" rows="7" maxlength="20000" placeholder="كتب الفكرة أو قسم السيناريو لفقرات. غادي نخرجو منها مشاهد قابلة للمراجعة..."></textarea>
+                    <div class="pw-actions">
+                        <button id="pwGenerateScenes" type="button">✦ تقسيم إلى مشاهد</button>
+                        <button id="pwSaveProject" type="button" class="pw-secondary">حفظ المشروع</button>
+                        <button id="pwLoadProject" type="button" class="pw-secondary">تحميل آخر مشروع</button>
+                        <button id="pwOpenEditor" type="button" class="pw-secondary">فتح السيناريو في محرر الفيديو</button>
+                        <button id="pwExportJson" type="button" class="pw-secondary">تصدير خطة JSON</button>
+                    </div>
+                </form>
+                <p id="pwStatus" class="pw-status" role="status" aria-live="polite">أدخل الفكرة ثم اضغط تقسيم إلى مشاهد.</p>
+                <div class="pw-scenes-heading"><h3>Storyboard</h3><span><strong id="pwSceneCount">0</strong> مشهد</span></div>
+                <div id="pwScenes" class="pw-scenes"></div>
+            </div>
+        </section>
+
         <!-- PROJECTS -->
         <section class="section" id="projects">
             <div class="section-heading">
@@ -891,6 +943,7 @@
 </div>
 
 <!-- KEEP ALL PROJECT SCRIPTS -->
+<script src="production-workflow.js"></script>
 <script src="auth-gate.js"></script>
 <script src="script.js"></script>
 <script src="timeline-audio.js"></script>
