@@ -355,15 +355,27 @@
                 "," + String(millis).padStart(3, "0");
             };
             const entries = scenes
-              .filter(scene => String(scene.subtitle_text || scene.narration_text || "").trim())
-              .map((scene, index) => {
-                const start = Number(scene.start_seconds || 0);
-                const end = Number(scene.end_seconds || start);
+              .map(scene => {
                 const text = String(scene.subtitle_text || scene.narration_text || "").trim();
-                return (index + 1) + "\n" +
-                  formatSrtTime(start) + " --> " + formatSrtTime(Math.max(start, end)) + "\n" +
-                  text;
-              });
+                const rawStart = Number(scene.start_seconds);
+                const start = Number.isFinite(rawStart) && rawStart >= 0 ? rawStart : 0;
+                const rawEnd = Number(scene.end_seconds);
+                const rawDuration = Number(scene.duration_seconds);
+                const endFromDuration = Number.isFinite(rawDuration) && rawDuration > 0
+                  ? start + rawDuration
+                  : start;
+                const end = Number.isFinite(rawEnd) && rawEnd > start
+                  ? rawEnd
+                  : endFromDuration;
+                if (!text || !Number.isFinite(end) || end <= start) return null;
+                return { start, end: Math.max(start + 0.001, end), text };
+              })
+              .filter(Boolean)
+              .map((entry, index) =>
+                (index + 1) + "\n" +
+                formatSrtTime(entry.start) + " --> " + formatSrtTime(entry.end) + "\n" +
+                entry.text
+              );
             if (!entries.length) {
               result.textContent = "ما كاين حتى نص جاهز للترجمة فهاد المشروع.";
               return;
