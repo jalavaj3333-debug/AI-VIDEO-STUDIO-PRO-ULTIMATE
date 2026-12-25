@@ -429,6 +429,56 @@
     }
   }
 
+  // Allow the unified idea-to-production workspace to submit a cloud job.
+  window.addEventListener("avs:create-studio-job", async (event) => {
+    const detail = event.detail && typeof event.detail === "object" ? event.detail : {};
+    if (!connected) {
+      result.textContent = "خاصك تتأكد من الاتصال السحابي قبل بدء الإنتاج.";
+      return;
+    }
+    const idea = String(detail.idea || "").trim();
+    if (!idea) {
+      result.textContent = "الفكرة فارغة.";
+      return;
+    }
+    const title = String(detail.title || idea).slice(0, 180);
+    const button = document.getElementById("pwRunCloud");
+    if (button) button.disabled = true;
+    result.textContent = "جاري إرسال مشروعك إلى محرك الإنتاج السحابي...";
+    try {
+      const response = await api("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          task_type: "video_plan",
+          title,
+          payload: {
+            idea,
+            language: detail.language || "Moroccan Darija (الدارجة المغربية)",
+            duration_seconds: Number(detail.duration_seconds || 60),
+            aspect_ratio: detail.aspect_ratio || "9:16",
+            format: "short_video",
+            platforms: Array.isArray(detail.platforms) && detail.platforms.length
+              ? detail.platforms
+              : ["youtube_shorts", "instagram_reels", "tiktok"],
+            style: detail.style || "cinematic realistic",
+            continuity_reference: String(detail.continuity_reference || "").slice(0, 3000),
+            motion_style: detail.motion_style || "natural",
+            require_user_approval_before_publishing: true
+          }
+        })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || "تعذر بدء الإنتاج.");
+      result.textContent = "تسجّل مشروع الإنتاج السحابي بنجاح. غادي يتولد السيناريو والـStoryboard والصور، وتقدر تتابع النتيجة في لائحة المهام.";
+      await loadTasks();
+    } catch (error) {
+      result.textContent = "تعذر بدء الإنتاج: " + error.message;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
+
   connectButton.addEventListener("click", connectCloud);
   testButton.addEventListener("click", createTestTask);
   if (createVideoPlanButton) {
