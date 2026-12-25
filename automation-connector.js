@@ -368,7 +368,7 @@
               result.textContent = "ما كاين حتى نص جاهز للترجمة فهاد المشروع.";
               return;
             }
-            const blob = new Blob(["\\uFEFF" + entries.join("\n\n") + "\n"], {
+            const blob = new Blob(["\uFEFF" + entries.join("\n\n") + "\n"], {
               type: "application/x-subrip;charset=utf-8"
             });
             const url = URL.createObjectURL(blob);
@@ -388,9 +388,9 @@
           copyPromptsButton.addEventListener("click", async () => {
             const scenes = Array.isArray(resultData.storyboard) ? resultData.storyboard : [];
             const promptText = scenes.map((scene, index) =>
-              "SCENE " + (index + 1) + " (" + (scene.time || "") + ")\\n" +
+              "SCENE " + (index + 1) + " (" + (scene.time || "") + ")\n" +
               String(scene.visual_prompt || scene.visual || "").trim() +
-              (scene.narration ? "\\nDIALOGUE / VOICEOVER: " + scene.narration : "")
+              (scene.narration ? "\nDIALOGUE / VOICEOVER: " + scene.narration : "")
             ).join("\n\n---\n\n");
             if (!promptText) {
               result.textContent = "ما كايناش أوصاف جاهزة للنسخ.";
