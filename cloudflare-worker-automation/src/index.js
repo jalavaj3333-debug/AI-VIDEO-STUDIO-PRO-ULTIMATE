@@ -515,7 +515,10 @@ async function buildVideoPlan(task, payload, env) {
     estimated_duration_seconds: null
   }));
 
-  const storyboard = Array.isArray(payload.storyboard) && payload.storyboard.length
+  const continuityReference = String(payload.continuity_reference || "").trim().slice(0, 3000);
+  const motionStyle = String(payload.motion_style || "natural").slice(0, 80);
+  const aspectRatio = String(payload.aspect_ratio || "9:16").slice(0, 10);
+  const storyboardSource = Array.isArray(payload.storyboard) && payload.storyboard.length
     ? payload.storyboard
     : script.map((scene, index) => ({
         scene: index + 1,
@@ -524,6 +527,24 @@ async function buildVideoPlan(task, payload, env) {
         visual_prompt: scene.visual || scene.visual_prompt || "",
         on_screen_text: scene.on_screen_text || (index === 0 ? generatedTitle : "")
       }));
+  const storyboard = storyboardSource.map((scene, index) => {
+    const visual = String(scene.visual_prompt || scene.visual || script[index]?.visual || "").trim();
+    const continuityBlock = continuityReference
+      ? "PROJECT CONTINUITY — " + continuityReference
+      : "Keep recurring characters, wardrobe, props, location, lighting and screen direction consistent with adjacent scenes.";
+    return {
+      ...scene,
+      scene: index + 1,
+      narration: String(scene.narration || script[index]?.narration || ""),
+      visual_prompt: [
+        visual,
+        continuityBlock,
+        "Camera/motion direction: " + motionStyle + ".",
+        "Aspect ratio: " + aspectRatio + ".",
+        "Create one coherent shot; preserve the same character identity and environment across the project."
+      ].filter(Boolean).join("\n")
+    };
+  });
 
   return {
     success: true,
@@ -535,7 +556,9 @@ async function buildVideoPlan(task, payload, env) {
     language,
     duration_seconds: duration,
     scene_duration_seconds: clipDuration,
-    aspect_ratio: payload.aspect_ratio || "9:16",
+    aspect_ratio: aspectRatio,
+    continuity_reference: continuityReference,
+    motion_style: motionStyle,
     platforms,
     script,
     voiceover_manifest: voiceoverManifest,
