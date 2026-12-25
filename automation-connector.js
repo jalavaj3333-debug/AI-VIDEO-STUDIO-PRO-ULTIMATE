@@ -416,7 +416,26 @@
             }
           });
 
-          exportControls.append(exportButton, subtitlesButton, copyPromptsButton);
+          const sendToTextVideoButton = document.createElement("button");
+          sendToTextVideoButton.type = "button";
+          sendToTextVideoButton.textContent = "✍ إرسال السيناريو إلى Text to Video";
+          sendToTextVideoButton.addEventListener("click", () => {
+            if (!Array.isArray(resultData.script) || !resultData.script.length) {
+              result.textContent = "ما كاين حتى سيناريو صالح للإرسال.";
+              return;
+            }
+            window.dispatchEvent(new CustomEvent("avs:import-video-plan", {
+              detail: {
+                script: resultData.script,
+                storyboard: resultData.storyboard || [],
+                generated_title: resultData.generated_title || task.title || "",
+                language: resultData.language || ""
+              }
+            }));
+            result.textContent = "تبعث السيناريو إلى Text to Video. تقدر دابا تراجع المشاهد، تزيد الصور والصوت، وتكمل التصدير.";
+          });
+
+          exportControls.append(exportButton, subtitlesButton, copyPromptsButton, sendToTextVideoButton);
           details.appendChild(exportControls);
 
           const readiness = document.createElement("small");
