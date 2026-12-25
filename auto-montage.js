@@ -509,7 +509,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 filters.push(
                     `[${inputIndex}:a:0]` +
-                    `atrim=duration=${remaining},asetpts=PTS-STARTPTS,` +
+                    `atrim=duration=${audibleDuration},asetpts=PTS-STARTPTS,` +
                     `aresample=48000,aformat=sample_rates=48000:channel_layouts=stereo,` +
                     `volume=${volume},${fadeFilters.length ? fadeFilters.join(",") + "," : ""}` +
                     `adelay=${delayMs}|${delayMs},apad,atrim=duration=${finalDuration}[${label}]`
