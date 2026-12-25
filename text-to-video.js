@@ -636,7 +636,7 @@
       return;
     }
 
-    script.value = scenes.map(scene => scene.text).filter(Boolean).join('\\n');
+    script.value = scenes.map(scene => scene.text).filter(Boolean).join('\n');
     renderCards();
     updateExportButton();
     setProgress(15, 'تم استيراد ' + scenes.length + ' مشاهد من Automation Studio. أضف الصور أو ارفعها لكل مشهد، ثم أرفق الصوت وصدّر الفيديو.');
