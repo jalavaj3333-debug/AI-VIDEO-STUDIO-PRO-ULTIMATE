@@ -236,6 +236,45 @@
             }
           }
 
+          const importableImages = Array.isArray(resultData.images)
+            ? resultData.images.filter(asset => asset.status === "completed" && asset.media_url)
+            : [];
+          if (importableImages.length) {
+            const importButton = document.createElement("button");
+            importButton.type = "button";
+            importButton.textContent = "＋ أرسل الصور إلى Timeline";
+            importButton.addEventListener("click", async () => {
+              if (typeof window.addStudioFiles !== "function") {
+                result.textContent = "محرر Timeline مازال ما تجهزش. حدّث الصفحة وحاول مرة أخرى.";
+                return;
+              }
+              importButton.disabled = true;
+              const files = [];
+              try {
+                for (let index = 0; index < importableImages.length; index++) {
+                  const asset = importableImages[index];
+                  const url = new URL(asset.media_url);
+                  if (url.protocol !== "https:" || url.hostname !== "ai-video-studio-automation.jalavaj-3333.workers.dev") {
+                    throw new Error("رابط صورة غير موثوق.");
+                  }
+                  result.textContent = "جاري جلب صورة المشهد " + (index + 1) + " من " + importableImages.length + "...";
+                  const response = await fetch(url.href, { mode: "cors", credentials: "omit" });
+                  if (!response.ok) throw new Error("تعذر تحميل الصورة " + (index + 1) + ".");
+                  const blob = await response.blob();
+                  const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+                  files.push(new File([blob], "AI-Scene-" + String(asset.scene || index + 1).padStart(2, "0") + ".jpg", { type }));
+                }
+                window.addStudioFiles(files);
+                result.textContent = "تضافو " + files.length + " صور للمونتاج. الصور كتدخل كصور ثابتة، وتقدر تضبط مدتها وتزيد الصوت قبل التصدير.";
+              } catch (error) {
+                result.textContent = "ما قدرناش نضيفو الصور للـTimeline: " + error.message;
+              } finally {
+                importButton.disabled = false;
+              }
+            });
+            details.appendChild(importButton);
+          }
+
           // Export a portable production package for the editor / external render tools.
           const exportControls = document.createElement("div");
           exportControls.className = "automation-export-controls";
