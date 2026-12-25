@@ -1544,3 +1544,26 @@ footer {
     .tools-grid { grid-template-columns: 1fr; }
     .tool-card { padding: 18px; }
 }
+
+
+/* Unified Production Workflow — free local-first planner */
+.pw-panel{background:linear-gradient(145deg,#151515,#0c0c0c);border:1px solid rgba(212,170,86,.32);border-radius:18px;padding:22px;box-shadow:0 16px 42px rgba(0,0,0,.22)}
+.pw-notice{padding:13px 15px;margin-bottom:18px;border:1px solid rgba(212,170,86,.3);border-radius:10px;background:rgba(181,139,59,.09);color:#ead6a8;line-height:1.8}
+.pw-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.pw-panel label{display:block;color:#e7c77f;font-weight:700;margin:10px 0}
+.pw-panel input,.pw-panel select,.pw-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:12px;border-radius:10px;border:1px solid #594727;background:#090909;color:#f7f1e5;font:inherit;min-width:0}
+.pw-panel textarea{line-height:1.8;resize:vertical}
+.pw-panel input:focus,.pw-panel select:focus,.pw-panel textarea:focus{outline:2px solid rgba(212,170,86,.45);outline-offset:1px}
+.pw-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.pw-actions button,.pw-scene-card button{border:0;border-radius:10px;padding:11px 15px;background:linear-gradient(135deg,#a7792e,#e6c77f);color:#17120a;font-weight:800;cursor:pointer}
+.pw-actions .pw-secondary,.pw-scene-card .pw-secondary{background:#242424;color:#f1dfb6;border:1px solid #65512e}
+.pw-status{min-height:26px;color:#e6c77f;line-height:1.7}
+.pw-status[data-state="error"]{color:#fca5a5}
+.pw-scenes-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(212,170,86,.22);margin-top:20px;padding-bottom:10px;color:#e6c77f}
+.pw-scenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:16px}
+.pw-scene-card{min-width:0;padding:15px;border:1px solid rgba(212,170,86,.25);border-radius:13px;background:#101010}
+.pw-scene-card h4{margin:0 0 10px;color:#f0d28f}
+.pw-scene-card p{color:#e5e5e5;line-height:1.8;overflow-wrap:anywhere}
+.pw-scene-card small{display:block;color:#b7a47c;margin:8px 0}
+.pw-scene-card textarea{font-size:12px;direction:ltr;text-align:left}
+@media(max-width:650px){.pw-panel{padding:14px}.pw-actions>*{flex:1 1 100%}.pw-scenes{grid-template-columns:1fr}}
