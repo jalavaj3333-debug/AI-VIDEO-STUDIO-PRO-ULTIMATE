@@ -14,6 +14,7 @@
   const platform = $("pwPlatform");
   const ratio = $("pwRatio");
   const duration = $("pwDuration");
+  const totalDuration = $("pwTotalDuration");
   const dialogue = $("pwDialogue");
   const motion = $("pwMotion");
   const continuity = $("pwContinuity");
@@ -112,6 +113,7 @@
       platform: platform.value,
       aspect_ratio: ratio.value,
       scene_duration_seconds: Number(duration.value),
+      duration_seconds: Number(totalDuration.value),
       dialogue_language: dialogue.value,
       motion_style: motion.value,
       continuity_reference: continuity.value.trim(),
@@ -144,7 +146,8 @@
         idea: source,
         language: dialogue.value === "darija" ? "Moroccan Darija (الدارجة المغربية)" :
           dialogue.value === "arabic" ? "Arabic" : "No spoken dialogue",
-        duration_seconds: Math.max(10, Math.min(600, Number(duration.value) || 60)),
+        duration_seconds: Math.max(10, Math.min(600, Number(totalDuration.value) || 60)),
+        scene_duration_seconds: Math.max(2, Math.min(60, Number(duration.value) || 8)),
         aspect_ratio: ratio.value,
         platforms: platformMap[platform.value] || ["youtube_shorts"],
         style: "cinematic realistic",
@@ -208,6 +211,7 @@
     platform.value = latest.platform || "youtube_shorts";
     ratio.value = latest.aspect_ratio || "9:16";
     duration.value = String(latest.scene_duration_seconds || 8);
+    totalDuration.value = String(latest.duration_seconds || 60);
     dialogue.value = latest.dialogue_language || "darija";
     motion.value = latest.motion_style || "natural";
     continuity.value = latest.continuity_reference || "";
