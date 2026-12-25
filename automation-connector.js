@@ -244,43 +244,54 @@
             importButton.type = "button";
             importButton.textContent = "＋ أرسل الصور إلى Timeline";
             importButton.addEventListener("click", async () => {
-              if (typeof window.addStudioFiles !== "function") {
-                result.textContent = "محرر Timeline مازال ما تجهزش. حدّث الصفحة وحاول مرة أخرى.";
-                return;
-              }
               importButton.disabled = true;
-              const files = [];
+              const timelineFiles = [];
+              const textVideoImages = [];
               try {
                 const orderedImages = [...importableImages].sort((a, b) => Number(a.scene || 0) - Number(b.scene || 0));
-                const manifestScenes = Array.isArray(resultData.render_manifest?.scenes)
-                  ? resultData.render_manifest.scenes
-                  : [];
+                const manifestScenes = Array.isArray(resultData.render_manifest?.scenes) ? resultData.render_manifest.scenes : [];
                 for (let index = 0; index < orderedImages.length; index++) {
                   const asset = orderedImages[index];
                   const url = new URL(asset.media_url);
-                  if (url.protocol !== "https:" || url.hostname !== "ai-video-studio-automation.jalavaj-3333.workers.dev") {
-                    throw new Error("رابط صورة غير موثوق.");
-                  }
-                  result.textContent = "جاري جلب صورة المشهد " + (index + 1) + " من " + importableImages.length + "...";
+                  if (url.protocol !== "https:" || url.hostname !== "ai-video-studio-automation.jalavaj-3333.workers.dev") throw new Error("رابط صورة غير موثوق.");
+                  result.textContent = "جاري تجهيز صورة المشهد " + (index + 1) + " من " + orderedImages.length + "...";
                   const response = await fetch(url.href, { mode: "cors", credentials: "omit" });
                   if (!response.ok) throw new Error("تعذر تحميل الصورة " + (index + 1) + ".");
                   const blob = await response.blob();
-                  const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+                  if (!blob.type.startsWith("image/")) throw new Error("الملف المسترجع ليس صورة صالحة.");
                   const sceneNumber = Number(asset.scene || index + 1);
                   const manifestScene = manifestScenes.find(scene => Number(scene.scene) === sceneNumber);
                   const duration = Number(manifestScene?.duration_seconds);
-                  files.push({
-                    file: new File([blob], "AI-Scene-" + String(sceneNumber).padStart(2, "0") + ".jpg", { type }),
+                  const file = new File([blob], "AI-Scene-" + String(sceneNumber).padStart(2, "0") + ".jpg", { type: blob.type });
+                  const entry = {
+                    file,
                     scene: sceneNumber,
                     duration: Number.isFinite(duration) && duration > 0 ? duration : Number(resultData.scene_duration_seconds || 8),
-                    narration: String(manifestScene?.narration_text || ""),
+                    narration: String(manifestScene?.narration_text || resultData.script?.[sceneNumber - 1]?.narration || ""),
                     subtitleText: String(manifestScene?.subtitle_text || manifestScene?.narration_text || "")
-                  });
+                  };
+                  timelineFiles.push(entry);
+                  textVideoImages.push({ scene: sceneNumber, file });
                 }
-                window.addStudioFiles(files);
-                result.textContent = "تضافو " + files.length + " صور للمونتاج بالترتيب، وكل صورة خذات المدة المحددة فـStoryboard. تقدر تبدل المدد وتزيد التعليق الصوتي قبل التصدير.";
+                window.dispatchEvent(new CustomEvent("avs:import-video-plan", {
+                  detail: {
+                    script: resultData.script || [],
+                    storyboard: resultData.storyboard || [],
+                    images: textVideoImages,
+                    renderManifest: resultData.render_manifest || null,
+                    sceneDurationSeconds: Number(resultData.scene_duration_seconds || 8),
+                    generatedTitle: resultData.generated_title || task.title || "",
+                    language: resultData.language || ""
+                  }
+                }));
+                if (typeof window.addStudioFiles === "function") {
+                  window.addStudioFiles(timelineFiles);
+                  result.textContent = "تم إرسال السيناريو والصور إلى Text to Video وTimeline. راجع مدد المشاهد ثم أضف الصوت قبل التصدير.";
+                } else {
+                  result.textContent = "تم إرسال السيناريو والصور إلى Text to Video. محرر Timeline غير متاح حالياً.";
+                }
               } catch (error) {
-                result.textContent = "ما قدرناش نضيفو الصور للـTimeline: " + error.message;
+                result.textContent = "ما قدرناش نرسل الصور والمشاهد: " + error.message;
               } finally {
                 importButton.disabled = false;
               }
