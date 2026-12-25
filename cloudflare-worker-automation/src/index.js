@@ -372,6 +372,10 @@ async function buildVideoPlan(task, payload, env) {
   const duration = Number.isFinite(requestedDuration)
     ? Math.min(Math.max(Math.round(requestedDuration), 10), 600)
     : 60;
+  const requestedClipDuration = Number(payload.scene_duration_seconds || 8);
+  const clipDuration = Number.isFinite(requestedClipDuration)
+    ? Math.min(Math.max(Math.round(requestedClipDuration), 2), 60)
+    : 8;
 
   const platformAliases = {
     youtube: "youtube_shorts",
@@ -408,7 +412,7 @@ async function buildVideoPlan(task, payload, env) {
       throw new Error("Workers AI binding is missing; cannot generate a topic-specific script.");
     }
 
-    const sceneCount = Math.min(12, Math.max(3, Math.ceil(duration / 7)));
+    const sceneCount = Math.min(12, Math.max(3, Math.ceil(duration / clipDuration)));
     const prompt = [
       "Create an original, engaging short-form video script and storyboard.",
       "The result MUST be valid JSON only, with no Markdown fences or commentary.",
@@ -416,8 +420,12 @@ async function buildVideoPlan(task, payload, env) {
       '{"title":"...","scenes":[{"narration":"...","visual":"...","on_screen_text":"..."}]}',
       `Topic/idea: ${idea}`,
       `Language: ${language}`,
-      `Target duration: ${duration} seconds`,
+      `Target duration: ${duration} seconds; each generated clip should target approximately ${clipDuration} seconds.`,
       `Create exactly ${sceneCount} scenes, with narration and visual descriptions relevant to THIS topic.`,
+      language.toLowerCase().includes("darija") || language.includes("الدارجة")
+        ? "Write all narration and spoken dialogue in authentic natural Moroccan Darija only. Do not use Modern Standard Arabic, and do not mix French or English. Use short natural sentences suitable for voiceover."
+        : "Write narration naturally and consistently in the requested language.",
+      "Maintain strict character, wardrobe, prop, location, lighting and time-of-day continuity across adjacent scenes. Each visual must describe a filmable shot with a clear subject, action, camera movement and environment.",
       "Keep narration concise enough to fit the target duration.",
       "Make every scene visually distinct, coherent, and suitable for a vertical social video.",
       "Do not switch to an unrelated topic. Do not reuse a generic ocean or nature script unless that is the requested topic."
@@ -526,6 +534,7 @@ async function buildVideoPlan(task, payload, env) {
     idea,
     language,
     duration_seconds: duration,
+    scene_duration_seconds: clipDuration,
     aspect_ratio: payload.aspect_ratio || "9:16",
     platforms,
     script,
