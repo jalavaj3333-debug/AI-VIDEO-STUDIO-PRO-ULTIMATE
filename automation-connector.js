@@ -533,8 +533,9 @@
           title: idea.slice(0, 180),
           payload: {
             idea,
-            language: "Arabic",
+            language: "Moroccan Darija (الدارجة المغربية)",
             duration_seconds: 60,
+            scene_duration_seconds: 8,
             aspect_ratio: "9:16",
             format: "short_video",
             platforms: ["youtube_shorts", "tiktok", "instagram_reels", "facebook_reels"],
