@@ -1478,6 +1478,66 @@ async function handleMediaGet(request, env, origin) {
 
 
 
+
+async function handleGenerateScript(request, env, origin) {
+  if (!(await isApiAuthorized(request, env))) {
+    return response({ success: false, error: "Unauthorized. Connect your studio account first." }, 401, origin);
+  }
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 8000) return response({ success: false, error: "Idea is too long." }, 413, origin);
+    body = JSON.parse(raw);
+  } catch {
+    return response({ success: false, error: "Invalid JSON request." }, 400, origin);
+  }
+  const idea = String(body.idea || "").trim();
+  if (!idea || idea.length > 3000) {
+    return response({ success: false, error: "اكتب فكرة واضحة (حتى 3000 حرف)." }, 400, origin);
+  }
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return response({ success: false, error: "Workers AI binding is not configured." }, 503, origin);
+  }
+  const sceneCount = Math.min(12, Math.max(3, Number(body.scene_count) || 6));
+  const language = String(body.language || "Moroccan Darija").slice(0, 60);
+  const prompt = [
+    "Return valid JSON only, no Markdown.",
+    'Required schema: {"title":"...","scenes":[{"sceneNumber":1,"arabicText":"...","englishPrompt":"..."}]}',
+    "Create exactly " + sceneCount + " scenes for this video idea: " + idea,
+    "Narration language: " + language + ". If Moroccan Darija is requested, write natural Moroccan Darija in Arabic script, not MSA and do not mix French or English.",
+    "Every arabicText must be concise and speakable in about 5-8 seconds.",
+    "Every englishPrompt must be a detailed, self-contained, photorealistic cinematic image prompt in English for FLUX. Describe subject, action, setting, lighting, framing and camera. Never include text, subtitles, logos or watermarks.",
+    "Keep the same characters, clothing, props, locations and time continuity across scenes. Include recurring character appearance details in every relevant englishPrompt.",
+    "Do not translate the Arabic narration literally; create a visual description of the same event.",
+    "Scenes must follow a coherent beginning, development and ending."
+  ].join("\n");
+  try {
+    const result = await env.AI.run("@cf/zai-org/glm-4.7-flash", {
+      messages: [
+        { role: "system", content: "You are a professional Moroccan video writer, storyboard director and English visual-prompt engineer. Output valid JSON only." },
+        { role: "user", content: prompt }
+      ],
+      max_tokens: 5000,
+      temperature: 0.55,
+      response_format: { type: "json_object" },
+      chat_template_kwargs: { enable_thinking: false }
+    });
+    const raw = result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.output_text;
+    if (typeof raw !== "string" || !raw.trim()) throw new Error("The script model returned an empty response.");
+    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+    const scenes = Array.isArray(parsed.scenes) ? parsed.scenes.slice(0, sceneCount) : [];
+    const normalized = scenes.map((scene, index) => ({
+      sceneNumber: index + 1,
+      arabicText: String(scene.arabicText || scene.narration || "").trim(),
+      englishPrompt: String(scene.englishPrompt || scene.visual || "").trim()
+    })).filter(scene => scene.arabicText && scene.englishPrompt);
+    if (!normalized.length) throw new Error("The generated script did not contain valid scenes.");
+    return response({ success: true, title: String(parsed.title || idea).slice(0, 160), scenes: normalized }, 200, origin);
+  } catch (error) {
+    return response({ success: false, error: String(error?.message || error).slice(0, 500) }, 502, origin);
+  }
+}
+
 async function handleRequest(request, env) {
 
   const url = new URL(request.url);
@@ -1605,7 +1665,7 @@ async function handleRequest(request, env) {
 
 
 
-  if (path === "/api/tasks" && request.method === "GET") {
+  if (path === "/api/generate-script" && request.method === "POST") {\n    return handleGenerateScript(request, env, origin);\n  }\n\n  if (path === "/api/tasks" && request.method === "GET") {
 
     const result = await handleTasksGet(request, env);
 
