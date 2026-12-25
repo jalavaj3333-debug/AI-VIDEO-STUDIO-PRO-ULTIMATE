@@ -272,7 +272,9 @@
                   files.push({
                     file: new File([blob], "AI-Scene-" + String(sceneNumber).padStart(2, "0") + ".jpg", { type }),
                     scene: sceneNumber,
-                    duration: Number.isFinite(duration) && duration > 0 ? duration : Number(resultData.scene_duration_seconds || 8)
+                    duration: Number.isFinite(duration) && duration > 0 ? duration : Number(resultData.scene_duration_seconds || 8),
+                    narration: String(manifestScene?.narration_text || ""),
+                    subtitleText: String(manifestScene?.subtitle_text || manifestScene?.narration_text || "")
                   });
                 }
                 window.addStudioFiles(files);
@@ -336,6 +338,50 @@
             window.setTimeout(() => URL.revokeObjectURL(url), 1500);
           });
 
+          const subtitlesButton = document.createElement("button");
+          subtitlesButton.type = "button";
+          subtitlesButton.textContent = "⬇ تحميل الترجمة SRT";
+          subtitlesButton.addEventListener("click", () => {
+            const scenes = Array.isArray(resultData.render_manifest?.scenes)
+              ? resultData.render_manifest.scenes
+              : [];
+            const formatSrtTime = value => {
+              const milliseconds = Math.max(0, Math.round(Number(value || 0) * 1000));
+              const hours = Math.floor(milliseconds / 3600000);
+              const minutes = Math.floor((milliseconds % 3600000) / 60000);
+              const seconds = Math.floor((milliseconds % 60000) / 1000);
+              const millis = milliseconds % 1000;
+              return [hours, minutes, seconds].map(part => String(part).padStart(2, "0")).join(":") +
+                "," + String(millis).padStart(3, "0");
+            };
+            const entries = scenes
+              .filter(scene => String(scene.subtitle_text || scene.narration_text || "").trim())
+              .map((scene, index) => {
+                const start = Number(scene.start_seconds || 0);
+                const end = Number(scene.end_seconds || start);
+                const text = String(scene.subtitle_text || scene.narration_text || "").trim();
+                return (index + 1) + "\n" +
+                  formatSrtTime(start) + " --> " + formatSrtTime(Math.max(start, end)) + "\n" +
+                  text;
+              });
+            if (!entries.length) {
+              result.textContent = "ما كاين حتى نص جاهز للترجمة فهاد المشروع.";
+              return;
+            }
+            const blob = new Blob(["\\uFEFF" + entries.join("\n\n") + "\n"], {
+              type: "application/x-subrip;charset=utf-8"
+            });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "AI-VIDEO-STUDIO-subtitles.srt";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+            result.textContent = "توجد ملف الترجمة SRT. تقدر تستورده فالمونتاج أو تضيفه للفيديو.";
+          });
+
           const copyPromptsButton = document.createElement("button");
           copyPromptsButton.type = "button";
           copyPromptsButton.textContent = "نسخ جميع أوصاف المشاهد";
@@ -358,7 +404,7 @@
             }
           });
 
-          exportControls.append(exportButton, copyPromptsButton);
+          exportControls.append(exportButton, subtitlesButton, copyPromptsButton);
           details.appendChild(exportControls);
 
           const readiness = document.createElement("small");
