@@ -332,10 +332,14 @@
             </div>
 
             <div class="creator-panel">
-                <label for="videoScript">السكريبت ديالك</label>
-                <textarea id="videoScript" rows="6" placeholder="كتب القصة أو السيناريو هنا... كل فقرة يمكن تحويلها إلى مشهد."></textarea>
+                <label for="videoScript">الفكرة العامة ديال الفيديو</label>
+                <textarea id="videoScript" rows="3" placeholder="مثلاً: قصة غامضة فمراكش كتبدأ باختفاء رسالة قديمة..."></textarea>
+                <div class="idea-to-video-progress" style="margin:14px 0">
+                    <progress id="textVideoProgress" max="100" value="0" style="width:100%;height:12px"></progress>
+                    <p id="textVideoProgressLabel" aria-live="polite">دخل الفكرة واضغط على زر التوليد.</p>
+                </div>
 
-                <div class="creator-controls">
+                <div class="creator-controls" hidden>
                     <label>ستايل الفيديو
                         <select id="videoStyle">
                             <option value="cinematic">سينمائي</option>
@@ -372,15 +376,15 @@
                 </div>
 
                 <div class="creator-actions">
-                    <button id="generateScenes" type="button">إنشاء المشاهد</button>
-                    <button id="clearScript" type="button" class="secondary-btn">مسح</button>
+                    <button id="generateScenes" type="button">🪄 سحر التوليد التلقائي</button>
+                    <button id="clearScript" type="button" class="secondary-btn" hidden>مسح</button>
                 </div>
 
                 <p id="textVideoStatus" class="tool-status" aria-live="polite">أدخل السكريبت ثم أنشئ المشاهد.</p>
-                <div id="sceneList" class="scene-list"></div>
+                <div id="sceneList" class="scene-list" hidden></div>
 
                 <div class="creator-actions">
-                    <button id="exportVideo" type="button" disabled>تصدير الفيديو</button>
+                    <button id="exportVideo" type="button" disabled hidden>تصدير الفيديو</button>
                     <a id="textVideoDownload" hidden download="AI-TEXT-TO-VIDEO.webm">⬇ تحميل الفيديو</a>
                 </div>
             </div>
