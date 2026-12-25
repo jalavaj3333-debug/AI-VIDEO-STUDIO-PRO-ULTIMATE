@@ -295,7 +295,7 @@
               "SCENE " + (index + 1) + " (" + (scene.time || "") + ")\\n" +
               String(scene.visual_prompt || scene.visual || "").trim() +
               (scene.narration ? "\\nDIALOGUE / VOICEOVER: " + scene.narration : "")
-            ).join("\\n\\n---\\n\\n");
+            ).join("\n\n---\n\n");
             if (!promptText) {
               result.textContent = "ما كايناش أوصاف جاهزة للنسخ.";
               return;
