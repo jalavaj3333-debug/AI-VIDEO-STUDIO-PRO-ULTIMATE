@@ -77,6 +77,12 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("addMoreClips")
         ?.addEventListener("click", () => mediaInput?.click());
 
+    // Public bridge used by the AI production workflow to import generated assets.
+    window.addStudioFiles = function (files) {
+        addFiles(Array.from(files || []));
+        document.getElementById("editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
     function addFiles(files) {
 
         const validFiles = files.filter(file =>
