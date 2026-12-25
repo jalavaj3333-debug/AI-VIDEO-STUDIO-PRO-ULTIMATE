@@ -38,7 +38,10 @@ document.addEventListener("DOMContentLoaded", () => {
             id: clip.id,
             file: clip.file,
             url: clip.url,
-            duration: clip.duration
+            duration: clip.duration,
+            scene: clip.scene,
+            narration: clip.narration || "",
+            subtitleText: clip.subtitleText || ""
         }));
     };
 
@@ -122,6 +125,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     ? Math.min(600, Number(entry.duration))
                     : (file.type.startsWith("image/") ? 5 : 0),
                 scene: Number.isFinite(Number(entry.scene)) ? Number(entry.scene) : null,
+                narration: String(entry.narration || "").slice(0, 3000),
+                subtitleText: String(entry.subtitleText || entry.subtitle_text || "").slice(0, 3000),
                 kind: file.type.startsWith("image/") ? "image" : "video"
             };
 
