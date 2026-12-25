@@ -169,3 +169,19 @@ test("video_plan keeps generated shots at the requested clip duration", async ()
     [[0, 8], [8, 16], [16, 20]]
   );
 });
+
+test("video_plan rejects durations that exceed the supported storyboard scene limit", async () => {
+  const capture = await runScheduledTask({
+    payload: {
+      idea: "A long documentary",
+      language: "Moroccan Darija (الدارجة المغربية)",
+      duration_seconds: 120,
+      scene_duration_seconds: 8
+    },
+    modelResponse: JSON.stringify({ title: "Should not be used", scenes: [] })
+  });
+
+  assert.equal(capture.result, null);
+  assert.match(capture.error, /supports up to 12 scenes/);
+  assert.match(capture.error, /maximum total duration is 96s/);
+});
