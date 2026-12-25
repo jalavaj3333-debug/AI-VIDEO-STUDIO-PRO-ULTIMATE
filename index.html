@@ -864,6 +864,25 @@
                             <input id="pwDuration" type="number" min="2" max="60" value="8">
                         </label>
                     </div>
+                    <div class="pw-fields">
+                        <label>لغة الحوار
+                            <select id="pwDialogue">
+                                <option value="darija" selected>الدارجة المغربية فقط</option>
+                                <option value="arabic">العربية الفصحى</option>
+                                <option value="none">بدون حوار</option>
+                            </select>
+                        </label>
+                        <label>نوع الحركة
+                            <select id="pwMotion">
+                                <option value="natural">حركة طبيعية واقعية</option>
+                                <option value="tracking">تتبع سينمائي للشخصية</option>
+                                <option value="dolly">حركة Dolly جانبية/أمامية</option>
+                                <option value="static">لقطة ثابتة مع حركة داخل المشهد</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label for="pwContinuity">مرجع ثبات الشخصيات والمكان (اختياري)</label>
+                    <textarea id="pwContinuity" rows="3" maxlength="3000" placeholder="مثال: رشيد، نفس الوجه والملابس في جميع اللقطات؛ نفس المنزل والإضاءة الليلية..."></textarea>
                     <label for="pwIdea">الفكرة أو السيناريو (كل فقرة تتحول إلى مشهد)</label>
                     <textarea id="pwIdea" rows="7" maxlength="20000" placeholder="كتب الفكرة أو قسم السيناريو لفقرات. غادي نخرجو منها مشاهد قابلة للمراجعة..."></textarea>
                     <div class="pw-actions">
