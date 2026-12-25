@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function getExportSettings() {
-        const quality = Number(qualitySelect?.value || 1080);
+        const quality = Number(qualitySelect?.value || 720);
         const fps = Number(fpsSelect?.value || 30);
 
         if (![720, 1080].includes(quality)) {
