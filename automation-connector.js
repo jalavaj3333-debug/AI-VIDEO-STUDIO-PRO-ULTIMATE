@@ -251,8 +251,12 @@
               importButton.disabled = true;
               const files = [];
               try {
-                for (let index = 0; index < importableImages.length; index++) {
-                  const asset = importableImages[index];
+                const orderedImages = [...importableImages].sort((a, b) => Number(a.scene || 0) - Number(b.scene || 0));
+                const manifestScenes = Array.isArray(resultData.render_manifest?.scenes)
+                  ? resultData.render_manifest.scenes
+                  : [];
+                for (let index = 0; index < orderedImages.length; index++) {
+                  const asset = orderedImages[index];
                   const url = new URL(asset.media_url);
                   if (url.protocol !== "https:" || url.hostname !== "ai-video-studio-automation.jalavaj-3333.workers.dev") {
                     throw new Error("رابط صورة غير موثوق.");
@@ -262,10 +266,17 @@
                   if (!response.ok) throw new Error("تعذر تحميل الصورة " + (index + 1) + ".");
                   const blob = await response.blob();
                   const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
-                  files.push(new File([blob], "AI-Scene-" + String(asset.scene || index + 1).padStart(2, "0") + ".jpg", { type }));
+                  const sceneNumber = Number(asset.scene || index + 1);
+                  const manifestScene = manifestScenes.find(scene => Number(scene.scene) === sceneNumber);
+                  const duration = Number(manifestScene?.duration_seconds);
+                  files.push({
+                    file: new File([blob], "AI-Scene-" + String(sceneNumber).padStart(2, "0") + ".jpg", { type }),
+                    scene: sceneNumber,
+                    duration: Number.isFinite(duration) && duration > 0 ? duration : Number(resultData.scene_duration_seconds || 8)
+                  });
                 }
                 window.addStudioFiles(files);
-                result.textContent = "تضافو " + files.length + " صور للمونتاج. الصور كتدخل كصور ثابتة، وتقدر تضبط مدتها وتزيد الصوت قبل التصدير.";
+                result.textContent = "تضافو " + files.length + " صور للمونتاج بالترتيب، وكل صورة خذات المدة المحددة فـStoryboard. تقدر تبدل المدد وتزيد التعليق الصوتي قبل التصدير.";
               } catch (error) {
                 result.textContent = "ما قدرناش نضيفو الصور للـTimeline: " + error.message;
               } finally {
