@@ -75,7 +75,7 @@ test("video_plan generates a topic-specific script and duration-based storyboard
     ]
   };
   const capture = await runScheduledTask({
-    payload: { idea: "Why bees are important for the planet", language: "English", duration_seconds: 30 },
+    payload: { idea: "Why bees are important for the planet", language: "English", duration_seconds: 30, scene_duration_seconds: 10 },
     modelResponse: JSON.stringify(generated)
   });
 
@@ -134,11 +134,38 @@ test("video_plan accepts JSON wrapped in a Markdown code fence", async () => {
     ]
   };
   const capture = await runScheduledTask({
-    payload: { idea: "The history of bicycles", duration_seconds: 10 },
+    payload: { idea: "The history of bicycles", duration_seconds: 10, scene_duration_seconds: 10 },
     modelResponse: "```json\\n" + JSON.stringify(generated) + "\\n```"
   });
 
   assert.equal(capture.error, null);
   assert.equal(capture.result.generated_title, generated.title);
   assert.equal(capture.result.script[0].time, "0-10s");
+});
+
+test("video_plan keeps generated shots at the requested clip duration", async () => {
+  const generated = {
+    title: "A Moroccan Night Story",
+    scenes: [
+      { narration: "The street is quiet.", visual: "A cinematic Moroccan street at night." },
+      { narration: "A door opens slowly.", visual: "A wooden door opening into a dim hallway." },
+      { narration: "Someone steps outside.", visual: "A person steps into the street." }
+    ]
+  };
+  const capture = await runScheduledTask({
+    payload: {
+      idea: "A short Moroccan mystery",
+      language: "Moroccan Darija (الدارجة المغربية)",
+      duration_seconds: 20,
+      scene_duration_seconds: 8
+    },
+    modelResponse: JSON.stringify(generated)
+  });
+
+  assert.equal(capture.error, null);
+  assert.deepEqual(capture.result.script.map(scene => scene.time), ["0-8s", "8-16s", "16-20s"]);
+  assert.deepEqual(
+    capture.result.render_manifest.scenes.map(scene => [scene.start_seconds, scene.end_seconds]),
+    [[0, 8], [8, 16], [16, 20]]
+  );
 });
