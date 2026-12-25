@@ -14,6 +14,9 @@
   const platform = $("pwPlatform");
   const ratio = $("pwRatio");
   const duration = $("pwDuration");
+  const dialogue = $("pwDialogue");
+  const motion = $("pwMotion");
+  const continuity = $("pwContinuity");
   const scenesHost = $("pwScenes");
   const status = $("pwStatus");
   const count = $("pwSceneCount");
@@ -42,14 +45,27 @@
   }
 
   function makePrompt(scene, index) {
+    const dialogueRule = dialogue.value === "none"
+      ? "No spoken dialogue, no voiceover, no generated subtitles."
+      : dialogue.value === "arabic"
+        ? "All spoken dialogue must be in clear Modern Standard Arabic."
+        : "All spoken dialogue must be exclusively authentic Moroccan Darija (الدارجة المغربية), with natural Moroccan pronunciation. Do not translate it into Modern Standard Arabic or mix languages.";
+    const motionRule = {
+      natural: "Use believable human movement and natural environmental motion; avoid zoom-only shots.",
+      tracking: "Use a smooth cinematic tracking camera that follows the subject while preserving screen direction.",
+      dolly: "Use a controlled cinematic dolly movement with realistic parallax and stable geography.",
+      static: "Keep the camera locked; create visual interest through natural subject and environmental movement."
+    }[motion.value] || "Use natural cinematic movement.";
     return [
-      "Create a cinematic video shot based on the following scene.",
-      "Preserve character identity, wardrobe, location, lighting and continuity across all shots.",
-      "Natural realistic movement; avoid unnecessary zoom-only motion.",
-      "Spoken dialogue, if any, must be in authentic Moroccan Darija (الدارجة المغربية), not Modern Standard Arabic.",
+      "Create one cinematic video shot based on the following scene.",
+      "CONTINUITY: Preserve the exact same character identity, face, age appearance, hairstyle, wardrobe, body proportions, props, location, time of day, lighting direction and color grade across every shot.",
+      continuity.value.trim() ? "PROJECT CONTINUITY REFERENCE: " + continuity.value.trim() : "",
+      motionRule,
+      dialogueRule,
+      "Do not add unrequested characters, objects, text, logos or scene changes.",
       "Scene " + (index + 1) + ": " + scene,
-      "Aspect ratio: " + ratio.value + ". Target duration: " + duration.value + " seconds."
-    ].join("\n");
+      "Aspect ratio: " + ratio.value + ". Target duration: exactly " + duration.value + " seconds."
+    ].filter(Boolean).join("\n");
   }
 
   function renderScenes() {
@@ -96,6 +112,9 @@
       platform: platform.value,
       aspect_ratio: ratio.value,
       scene_duration_seconds: Number(duration.value),
+      dialogue_language: dialogue.value,
+      motion_style: motion.value,
+      continuity_reference: continuity.value.trim(),
       scenes: currentScenes.map((text, index) => ({
         order: index + 1,
         text,
@@ -157,6 +176,9 @@
     platform.value = latest.platform || "youtube_shorts";
     ratio.value = latest.aspect_ratio || "9:16";
     duration.value = String(latest.scene_duration_seconds || 8);
+    dialogue.value = latest.dialogue_language || "darija";
+    motion.value = latest.motion_style || "natural";
+    continuity.value = latest.continuity_reference || "";
     currentScenes = Array.isArray(latest.scenes) ? latest.scenes.map((scene) => scene.text || "").filter(Boolean) : splitScenes(idea.value);
     renderScenes();
     setStatus("تحمّل آخر مشروع محفوظ: " + latest.name);
