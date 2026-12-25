@@ -236,6 +236,87 @@
             }
           }
 
+          // Export a portable production package for the editor / external render tools.
+          const exportControls = document.createElement("div");
+          exportControls.className = "automation-export-controls";
+
+          const exportButton = document.createElement("button");
+          exportButton.type = "button";
+          exportButton.textContent = "⬇ تحميل ملف الإنتاج الكامل (JSON)";
+          exportButton.addEventListener("click", () => {
+            const productionPackage = {
+              format: "aivsp-production-package",
+              version: 1,
+              exported_at: new Date().toISOString(),
+              project: {
+                title: resultData.generated_title || task.title || "AI Video Project",
+                idea: resultData.idea || "",
+                language: resultData.language || "",
+                duration_seconds: resultData.duration_seconds || 0,
+                scene_duration_seconds: resultData.scene_duration_seconds || 8,
+                aspect_ratio: resultData.aspect_ratio || "9:16",
+                continuity_reference: resultData.continuity_reference || "",
+                motion_style: resultData.motion_style || "",
+                platforms: resultData.platforms || []
+              },
+              script: resultData.script || [],
+              storyboard: resultData.storyboard || [],
+              images: resultData.images || [],
+              render_manifest: resultData.render_manifest || null,
+              audio_pipeline: resultData.audio_pipeline || { status: "not_connected" },
+              publishing: {
+                status: "requires_user_approval",
+                automatic_publish_enabled: false
+              },
+              limitations: [
+                "This package contains the production plan and generated assets, not a rendered MP4.",
+                "Voice audio and final video rendering require connected audio and render engines."
+              ]
+            };
+            const blob = new Blob([JSON.stringify(productionPackage, null, 2)], {
+              type: "application/json;charset=utf-8"
+            });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = (String(productionPackage.project.title).replace(/[^a-z0-9_-]+/gi, "-").slice(0, 60) || "aivsp-project") + "-production.json";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+          });
+
+          const copyPromptsButton = document.createElement("button");
+          copyPromptsButton.type = "button";
+          copyPromptsButton.textContent = "نسخ جميع أوصاف المشاهد";
+          copyPromptsButton.addEventListener("click", async () => {
+            const scenes = Array.isArray(resultData.storyboard) ? resultData.storyboard : [];
+            const promptText = scenes.map((scene, index) =>
+              "SCENE " + (index + 1) + " (" + (scene.time || "") + ")\\n" +
+              String(scene.visual_prompt || scene.visual || "").trim() +
+              (scene.narration ? "\\nDIALOGUE / VOICEOVER: " + scene.narration : "")
+            ).join("\\n\\n---\\n\\n");
+            if (!promptText) {
+              result.textContent = "ما كايناش أوصاف جاهزة للنسخ.";
+              return;
+            }
+            try {
+              await navigator.clipboard.writeText(promptText);
+              result.textContent = "تنسخات أوصاف جميع المشاهد بنجاح.";
+            } catch {
+              result.textContent = "المتصفح منع النسخ التلقائي. حمّل ملف الإنتاج JSON واستخرج الأوصاف منه.";
+            }
+          });
+
+          exportControls.append(exportButton, copyPromptsButton);
+          details.appendChild(exportControls);
+
+          const readiness = document.createElement("small");
+          readiness.textContent = "حالة الإنتاج: " +
+            (resultData.export_status || "المخطط والصور جاهزين حسب المتاح") +
+            " — الصوت والرندر النهائي ما زال خاصهم محرك مربوط.";
+          details.appendChild(readiness);
+
           item.appendChild(details);
         } else {
           const resultLine = document.createElement("small");
