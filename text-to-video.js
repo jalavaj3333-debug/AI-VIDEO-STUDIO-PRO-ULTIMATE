@@ -78,10 +78,8 @@
   }
 
   function splitSentences(text) {
-    // Split at sentence endings and Arabic semicolons; keep commas inside clauses
-    // so a short pause does not accidentally create a separate scene.
-    return text
-      .split(/(?<=[.!؟?؛;])\s+/u)
+    // علامات الوقف العربية واللاتينية؛ الفواصل تُجمع لاحقاً في مشاهد مترابطة.
+    return text.split(/(?<=[.!؟?،؛,;])\s+/u)
       .map(part => part.trim())
       .filter(Boolean);
   }
@@ -177,73 +175,57 @@
   // 2. SCENE VISUAL ANALYSIS
   // -------------------------------------------------------
 
-  function analyzeScene(text, index) {
-    const source = cleanText(text);
-
+  function analyzeScene(arabicText, englishPrompt, index) {
+    const narration = cleanText(arabicText);
+    const visual = String(englishPrompt || '').trim();
     return {
       number: index + 1,
-      source,
-      visualDescription: source,
-      prompt: makeImagePrompt(source, index)
+      source: narration,
+      visualDescription: visual,
+      prompt: makeImagePrompt(visual, index)
     };
   }
 
-  function makeImagePrompt(text, index) {
+  function makeImagePrompt(englishPrompt, index) {
     const [width, height] = ratioSize();
-
-    const orientation =
-      width > height
-        ? 'landscape cinematic composition'
-        : width === height
-          ? 'square balanced composition'
-          : 'vertical portrait composition';
-
+    const orientation = width > height ? 'landscape 16:9 cinematic composition'
+      : width === height ? 'square 1:1 balanced composition'
+      : 'vertical 9:16 portrait composition';
     return [
-      'Create ONE single cinematic photorealistic movie frame.',
-      '',
-      'STRICT SCENE ACCURACY:',
-      'Illustrate only the event described in the source scene.',
-      'Understand the complete meaning of the scene before drawing.',
-      'Identify the actual characters, their actions, objects, location,',
-      'environment, weather, and time of day from the source.',
-      'Show the most important visual moment of this exact event.',
-      'The main subject and action must be immediately recognizable.',
-      'Do not replace the described action with a generic scene.',
-      'Do not invent unrelated characters, objects, or locations.',
-      'Do not omit important details explicitly mentioned.',
-      '',
-      'CHARACTER CONSISTENCY:',
-      'When a character appears, keep a coherent realistic appearance.',
-      'Preserve apparent age, clothing, hairstyle, and visual identity',
-      'when these details are stated or established by the scene.',
-      'Do not randomly change the character between scenes.',
-      '',
-      'COMPOSITION:',
-      orientation + '.',
-      'Professional movie production photography.',
-      'Realistic anatomy and natural human expressions.',
-      'Clear foreground, middle ground and background.',
-      'Natural cinematic lighting matching the described situation.',
-      'Detailed environment and realistic materials.',
-      'Professional camera framing.',
-      '',
-      'IMPORTANT:',
-      'No captions, no subtitles, no typography,',
-      'no written words, no logos, no watermarks.',
-      'No collage, no storyboard, no split screen.',
-      'One image showing one specific moment only.',
-      '',
-      'SOURCE SCENE ' + (index + 1) + ':',
-      '"""',
-      text,
-      '"""',
-      '',
-      'Translate the meaning of the source into a faithful visual image.',
-      'Visual accuracy is more important than artistic decoration.'
+      'Create one photorealistic cinematic film frame.',
+      orientation,
+      'Preserve recurring character identity, clothing, props and location.',
+      'Realistic anatomy, natural expressions, physically plausible details.',
+      'Professional cinematography, deliberate composition, rich natural lighting.',
+      'One moment only. No collage, storyboard, split screen, text, captions, subtitles, logos or watermarks.',
+      'Visual scene ' + (index + 1) + ':',
+      String(englishPrompt || '').replace(/[\u0000-\u001F]/g, ' ').slice(0, 1800).trim()
     ].join('\n');
   }
 
-  // -------------------------------------------------------
+  async function generateScriptFromIdea(idea) {
+    const token = sessionStorage.getItem('avs_cloud_session') || '';
+    if (!token) throw new Error('خاصك تربط حساب الاستوديو أولاً من Cloud Automation.');
+    const response = await fetch(
+      'https://ai-video-studio-automation.jalavaj-3333.workers.dev/api/generate-script',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({
+          idea: String(idea || '').trim(),
+          language: $('videoLanguage')?.value === 'ar'
+            ? 'Moroccan Darija (Arabic script)'
+            : $('videoLanguage')?.value || 'Moroccan Darija',
+          scene_count: MAX_SCENES
+        })
+      }
+    );
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) throw new Error(data.error || 'تعذر توليد السيناريو.');
+    if (!Array.isArray(data.scenes) || !data.scenes.length) throw new Error('لم يرجع النموذج مشاهد صالحة.');
+    return data.scenes;
+  }
+
   // 3. CLOUDFLARE WORKERS AI IMAGE API
   // -------------------------------------------------------
 
@@ -423,7 +405,7 @@
       'No text, subtitles, logos or watermarks.',
       '',
       'SCENE DESCRIPTION:',
-      scene.text,
+      scene.visualPrompt || scene.visualDescription,
       '',
       'Target: a coherent 5-second photorealistic video.'
     ].join('\n');
@@ -481,10 +463,23 @@
       `;
 
       const preview = card.querySelector('img');
-      const imageStatus = card.querySelector(
-        '.scene-image-status'
-      );
+      const imageStatus = card.querySelector('.scene-image-status');
       const input = card.querySelector('input');
+      const speakButton = document.createElement('button');
+      speakButton.type = 'button';
+      speakButton.textContent = 'استمع للتعليق الصوتي';
+      card.querySelector('p').after(speakButton);
+      speakButton.addEventListener('click', () => {
+        if (!('speechSynthesis' in window)) {
+          say('القراءة الصوتية غير مدعومة في هذا المتصفح.');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(scene.text);
+        utterance.lang = 'ar-MA';
+        utterance.rate = 0.92;
+        window.speechSynthesis.speak(utterance);
+      });
 
       if (scene.imageUrl) {
         preview.src = scene.imageUrl;
@@ -593,32 +588,33 @@
 
     scenes = [];
 
-    const groups = buildSceneGroups(raw);
-
-    if (!groups.length) {
-      say('ما قدرناش نحللو السكريبت.');
+    say('المرحلة 1/3: كنحوّل الفكرة إلى سيناريو ومشاهد...');
+    try {
+      const generatedScenes = await generateScriptFromIdea(raw);
+      scenes = generatedScenes.slice(0, MAX_SCENES).map((item, index) => {
+        const arabicText = cleanText(item.arabicText);
+        const analysis = analyzeScene(arabicText, item.englishPrompt, index);
+        return {
+          text: arabicText,
+          visualPrompt: String(item.englishPrompt || '').trim(),
+          visualDescription: analysis.visualDescription,
+          prompt: analysis.prompt,
+          image: null,
+          imageUrl: null
+        };
+      });
+      if (!scenes.length) throw new Error('لم يتم إنشاء أي مشهد صالح.');
+    } catch (error) {
+      say('تعذر إنشاء السيناريو: ' + error.message);
       busy = false;
       generate.disabled = false;
+      exportBtn.disabled = true;
       return;
     }
 
-    scenes = groups.map((text, index) => {
-      const analysis = analyzeScene(text, index);
-
-      return {
-        text,
-        visualDescription: analysis.visualDescription,
-        prompt: analysis.prompt,
-        image: null,
-        imageUrl: null
-      };
-    });
-
     renderCards();
 
-    say(
-      `تم تحليل السكريبت إلى ${scenes.length} مشهد.`
-    );
+    say(`المرحلة 2/3: تم إنشاء ${scenes.length} مشاهد. جاري توليد الصور...`);
 
     let success = 0;
     let failed = 0;
@@ -819,22 +815,18 @@
       const rowsPerPage = 5;
       const pageCount = Math.max(1, Math.ceil(rows.length / rowsPerPage));
       const normalizedTime = Math.max(0, Math.min(0.999999, Number(time) || 0));
-      const pageIndex = Math.min(
-        pageCount - 1,
-        Math.floor(normalizedTime * pageCount)
-      );
-      const visibleRows = rows.slice(
-        pageIndex * rowsPerPage,
-        (pageIndex + 1) * rowsPerPage
-      );
-      const lineHeight = Math.max(38, width * 0.055);
-      const start =
-        height * 0.70 -
-        (visibleRows.length * lineHeight) / 2;
-
-      visibleRows.forEach((line, i) => {
-        ctx.fillText(line, width / 2, start + i * lineHeight);
-      });
+      const pageIndex = Math.min(pageCount - 1, Math.floor(normalizedTime * pageCount));
+      const visibleRows = rows.slice(pageIndex * rowsPerPage, (pageIndex + 1) * rowsPerPage);
+      // حجم خط ديناميكي حتى تتسع الترجمة داخل مساحة آمنة.
+      const availableHeight = height * 0.34;
+      const fontSize = Math.max(16, Math.min(
+        Math.round(width * 0.04),
+        Math.floor(availableHeight / Math.max(1, visibleRows.length * 1.25))
+      ));
+      ctx.font = `700 ${fontSize}px Cairo, sans-serif`;
+      const lineHeight = Math.max(fontSize * 1.25, 22);
+      const start = height * 0.70 - (visibleRows.length * lineHeight) / 2;
+      visibleRows.forEach((line, i) => ctx.fillText(line, width / 2, start + i * lineHeight));
 
       ctx.shadowBlur = 0;
     }
