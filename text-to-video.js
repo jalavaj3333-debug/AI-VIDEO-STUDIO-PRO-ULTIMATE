@@ -457,6 +457,15 @@
           aria-label="صورة المشهد ${index + 1}"
         >
 
+        <label>التعليق الصوتي لهذا المشهد (ملف صوتي من جهازك)</label>
+        <input
+          type="file"
+          class="scene-audio-input"
+          accept="audio/*"
+          aria-label="الصوت الخاص بالمشهد ${index + 1}"
+        >
+        <small class="scene-audio-status" aria-live="polite">مازال ما تزاد حتى ملف صوتي.</small>
+
         <div class="motion-prep" style="margin-top:12px">
           <button type="button" class="prepare-motion-btn">
             تحضير وصف تحريك المشهد
@@ -474,7 +483,24 @@
 
       const preview = card.querySelector('img');
       const imageStatus = card.querySelector('.scene-image-status');
-      const input = card.querySelector('input');
+      const input = card.querySelector('input[accept="image/*"]');
+      const audioInput = card.querySelector('.scene-audio-input');
+      const audioStatus = card.querySelector('.scene-audio-status');
+      if (scene.audioFile && audioStatus) {
+        audioStatus.textContent = 'الصوت مرفق: ' + scene.audioFile.name;
+      }
+      audioInput?.addEventListener('change', () => {
+        const file = audioInput.files?.[0];
+        if (!file) return;
+        if (!file.type.startsWith('audio/')) {
+          say('اختار ملفاً صوتياً صالحاً.');
+          audioInput.value = '';
+          return;
+        }
+        scene.audioFile = file;
+        if (audioStatus) audioStatus.textContent = 'تم إرفاق الصوت: ' + file.name;
+        say('تم إرفاق التعليق الصوتي بالمشهد ' + (index + 1) + '.');
+      });
       const speakButton = document.createElement('button');
       speakButton.type = 'button';
       speakButton.textContent = 'استمع للتعليق الصوتي';
@@ -893,6 +919,7 @@
 
     let stream;
     let recorder;
+    let audioContext;
 
     try {
       const [width, height] = ratioSize();
@@ -908,6 +935,28 @@
       }
 
       stream = canvas.captureStream(30);
+
+      // دمج ملفات الصوت التي يرفقها المستخدم مع مسار الفيديو مجاناً عبر Web Audio.
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      const scenesWithAudio = usableScenes.map(scene => scene.audioFile || null);
+      if (scenesWithAudio.some(Boolean)) {
+        if (!AudioContextClass) {
+          throw new Error('متصفحك لا يدعم دمج الصوت. جرّب Chrome حديثاً.');
+        }
+        audioContext = new AudioContextClass();
+        await audioContext.resume();
+        const audioDestination = audioContext.createMediaStreamDestination();
+        for (const track of audioDestination.stream.getAudioTracks()) {
+          stream.addTrack(track);
+        }
+        for (let i = 0; i < usableScenes.length; i++) {
+          const audioFile = scenesWithAudio[i];
+          if (!audioFile) continue;
+          const arrayBuffer = await audioFile.arrayBuffer();
+          usableScenes[i].audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+        }
+        stream.__audioDestination = audioDestination;
+      }
 
       const mime = [
         'video/webm;codecs=vp9',
@@ -953,6 +1002,13 @@
         ) * 1000;
 
       for (let i = 0; i < usableScenes.length; i++) {
+        const scene = usableScenes[i];
+        if (scene.audioBuffer && audioContext && stream.__audioDestination) {
+          const source = audioContext.createBufferSource();
+          source.buffer = scene.audioBuffer;
+          source.connect(stream.__audioDestination);
+          source.start();
+        }
         const start = performance.now();
 
         while (performance.now() - start < duration) {
@@ -1023,6 +1079,9 @@
 
     } finally {
       stream?.getTracks().forEach(track => track.stop());
+      if (audioContext && audioContext.state !== 'closed') {
+        try { await audioContext.close(); } catch {}
+      }
 
       busy = false;
       generate.disabled = false;
