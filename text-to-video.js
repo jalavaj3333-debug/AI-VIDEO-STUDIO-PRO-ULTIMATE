@@ -435,6 +435,9 @@
       card.innerHTML = `
         <strong>المشهد ${index + 1}</strong>
 
+        <label>مدة المشهد بالثواني</label>
+        <input type="number" class="scene-duration-input" min="2" max="20" step="1" value="${Math.max(2, Math.min(20, Number(scene.durationSeconds) || Number($('sceneDuration')?.value) || 5))}" aria-label="مدة المشهد ${index + 1} بالثواني">
+
         <p>${esc(scene.text)}</p>
 
         <div class="scene-image-area">
@@ -483,6 +486,16 @@
 
       const preview = card.querySelector('img');
       const imageStatus = card.querySelector('.scene-image-status');
+      const durationInput = card.querySelector('.scene-duration-input');
+      durationInput?.addEventListener('change', () => {
+        const value = Number(durationInput.value);
+        if (!Number.isFinite(value)) {
+          durationInput.value = String(scene.durationSeconds || 5);
+          return;
+        }
+        scene.durationSeconds = Math.max(2, Math.min(20, Math.round(value)));
+        durationInput.value = String(scene.durationSeconds);
+      });
       const input = card.querySelector('input[accept="image/*"]');
       const audioInput = card.querySelector('.scene-audio-input');
       const audioStatus = card.querySelector('.scene-audio-status');
@@ -591,55 +604,82 @@
     });
   }
 
-  // Import a completed cloud storyboard directly into Text to Video.
-  // This reuses the existing scene-card editor without generating the script twice.
-  window.addEventListener('avs:import-video-plan', event => {
+  function importedSceneDuration(item, storyboard, plan) {
+    const fallback = Number(plan.sceneDurationSeconds) || Number($('sceneDuration')?.value) || 5;
+    const manifestDuration = Number(storyboard.duration_seconds || item.duration_seconds);
+    if (Number.isFinite(manifestDuration) && manifestDuration > 0) return Math.max(2, Math.min(20, manifestDuration));
+    const range = String(item.time || storyboard.time || '').match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
+    if (range) {
+      const duration = Number(range[2]) - Number(range[1]);
+      if (Number.isFinite(duration) && duration > 0) return Math.max(2, Math.min(20, duration));
+    }
+    return Math.max(2, Math.min(20, fallback));
+  }
+
+  // Import the cloud storyboard, matching images and per-scene durations.
+  window.addEventListener('avs:import-video-plan', async event => {
     if (busy) {
       say('انتظر حتى تسالي عملية التوليد الحالية قبل استيراد خطة جديدة.');
       return;
     }
-
     const plan = event.detail && typeof event.detail === 'object' ? event.detail : {};
     const scriptItems = Array.isArray(plan.script) ? plan.script : [];
     const storyboardItems = Array.isArray(plan.storyboard) ? plan.storyboard : [];
-
+    const imageItems = Array.isArray(plan.images) ? plan.images : [];
+    const manifestScenes = Array.isArray(plan.renderManifest?.scenes) ? plan.renderManifest.scenes : [];
     if (!scriptItems.length) {
       say('الخطة السحابية ما فيها حتى مشهد صالح للاستيراد.');
       return;
     }
-
     scenes.forEach(scene => {
       if (scene.imageUrl) URL.revokeObjectURL(scene.imageUrl);
     });
-
     scenes = scriptItems.slice(0, MAX_SCENES).map((item, index) => {
       const storyboard = storyboardItems[index] || {};
+      const manifest = manifestScenes.find(entry => Number(entry.scene) === index + 1) || {};
       const narration = cleanText(item.narration || item.arabicText || storyboard.narration || '');
-      const visualPrompt = String(
-        storyboard.visual_prompt || storyboard.visual || item.visual || item.englishPrompt || ''
-      ).trim();
+      const visualPrompt = String(storyboard.visual_prompt || storyboard.visual || item.visual || item.englishPrompt || '').trim();
       const analysis = analyzeScene(narration, visualPrompt, index);
-
       return {
         text: narration,
         visualPrompt,
         visualDescription: analysis.visualDescription,
         prompt: analysis.prompt,
+        durationSeconds: importedSceneDuration(item, { ...storyboard, ...manifest }, plan),
         image: null,
         imageUrl: null,
         audioFile: null
       };
     }).filter(scene => scene.text || scene.visualPrompt);
-
     if (!scenes.length) {
       say('لم يتم العثور على مشاهد تحتوي على نص أو وصف بصري.');
       return;
     }
-
+    const imageLoads = imageItems.map(async asset => {
+      const sceneIndex = Number(asset.scene) - 1;
+      const scene = scenes[sceneIndex];
+      if (!scene || !(asset.file instanceof Blob)) return;
+      const localUrl = URL.createObjectURL(asset.file);
+      const image = new Image();
+      try {
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error('تعذر فتح صورة المشهد ' + (sceneIndex + 1)));
+          image.src = localUrl;
+        });
+        scene.image = image;
+        scene.imageUrl = localUrl;
+      } catch (error) {
+        URL.revokeObjectURL(localUrl);
+        console.warn(error);
+      }
+    });
+    await Promise.all(imageLoads);
     script.value = scenes.map(scene => scene.text).filter(Boolean).join('\n');
     renderCards();
     updateExportButton();
-    setProgress(15, 'تم استيراد ' + scenes.length + ' مشاهد من Automation Studio. أضف الصور أو ارفعها لكل مشهد، ثم أرفق الصوت وصدّر الفيديو.');
+    const importedImages = scenes.filter(scene => scene.image).length;
+    setProgress(15, 'تم استيراد ' + scenes.length + ' مشاهد و' + importedImages + ' صور، مع مدد كل مشهد. يمكنك تعديل المدد وإضافة الصوت ثم التصدير.');
     document.getElementById('text-to-video')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
@@ -1044,17 +1084,11 @@
 
       recorder.start(500);
 
-      const duration =
-        Math.max(
-          2,
-          Math.min(
-            20,
-            Number($('sceneDuration')?.value) || 5
-          )
-        ) * 1000;
+      const fallbackDuration = Math.max(2, Math.min(20, Number($('sceneDuration')?.value) || 5)) * 1000;
 
       for (let i = 0; i < usableScenes.length; i++) {
         const scene = usableScenes[i];
+        const duration = Math.max(2, Math.min(20, Number(scene.durationSeconds) || fallbackDuration / 1000)) * 1000;
         if (scene.audioBuffer && audioContext && stream.__audioDestination) {
           const source = audioContext.createBufferSource();
           source.buffer = scene.audioBuffer;
