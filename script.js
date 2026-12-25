@@ -243,7 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
             previewScreen.appendChild(img);
 
             mediaInfo.textContent = clip.file.name;
-            playBtn.textContent = "▧ صورة · 5 ثوانٍ";
+            playBtn.textContent = "▧ صورة · " + Number(clip.duration).toFixed(1) + " ثانية";
             updateInspector(clip.file.name, "صورة · " + formatTime(clip.duration));
         } else {
             previewVideo = document.createElement("video");
@@ -373,6 +373,32 @@ document.addEventListener("DOMContentLoaded", () => {
             const actions = document.createElement("div");
 
             actions.className = "clip-actions";
+
+            if (clip.kind === "image" || clip.file.type.startsWith("image/")) {
+                const durationInput = document.createElement("input");
+                durationInput.type = "number";
+                durationInput.min = "0.5";
+                durationInput.max = "600";
+                durationInput.step = "0.5";
+                durationInput.value = String(clip.duration);
+                durationInput.title = "مدة عرض الصورة بالثواني";
+                durationInput.setAttribute("aria-label", "مدة عرض الصورة بالثواني");
+                durationInput.className = "clip-duration-input";
+                durationInput.addEventListener("click", event => event.stopPropagation());
+                durationInput.addEventListener("change", event => {
+                    event.stopPropagation();
+                    const value = Number(durationInput.value);
+                    clip.duration = Number.isFinite(value) ? Math.max(0.5, Math.min(600, value)) : 5;
+                    durationInput.value = String(clip.duration);
+                    renderTimeline();
+                    if (selectedId === clip.id) {
+                        updateInspector(clip.file.name, "صورة · " + formatTime(clip.duration));
+                    }
+                });
+                const durationLabel = document.createElement("small");
+                durationLabel.textContent = "المدة (ث)";
+                actions.append(durationLabel, durationInput);
+            }
 
             actions.append(
                 makeButton("معاينة", "select", clip.id),
