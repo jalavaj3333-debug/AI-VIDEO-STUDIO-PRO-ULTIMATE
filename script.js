@@ -85,10 +85,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function addFiles(files) {
 
-        const validFiles = files.filter(file =>
-            file.type.startsWith("video/") ||
-            file.type.startsWith("image/")
+        const entries = files.map(entry =>
+            entry && typeof entry === "object" && entry.file ? entry : { file: entry }
         );
+        const validEntries = entries.filter(entry => {
+            const file = entry.file;
+            return file && (file.type?.startsWith("video/") || file.type?.startsWith("image/"));
+        });
+        const validFiles = validEntries.map(entry => entry.file);
 
         if (!validFiles.length) {
             alert("اختار صورة أو فيديو صالح.");
@@ -99,7 +103,8 @@ document.addEventListener("DOMContentLoaded", () => {
             fileList.innerHTML = "";
         }
 
-        validFiles.forEach(file => {
+        validEntries.forEach(entry => {
+            const file = entry.file;
 
             if (fileList) {
 
@@ -113,7 +118,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 id: crypto.randomUUID(),
                 file: file,
                 url: URL.createObjectURL(file),
-                duration: file.type.startsWith("image/") ? 5 : 0,
+                duration: Number.isFinite(Number(entry.duration)) && Number(entry.duration) > 0
+                    ? Math.min(600, Number(entry.duration))
+                    : (file.type.startsWith("image/") ? 5 : 0),
+                scene: Number.isFinite(Number(entry.scene)) ? Number(entry.scene) : null,
                 kind: file.type.startsWith("image/") ? "image" : "video"
             };
 
