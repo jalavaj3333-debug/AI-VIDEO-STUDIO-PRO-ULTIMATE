@@ -105,6 +105,20 @@
     count.textContent = String(currentScenes.length);
   }
 
+  function syncDurationLimit() {
+    const sceneSeconds = Math.max(2, Math.min(60, Number(duration.value) || 8));
+    const maxSeconds = Math.min(600, sceneSeconds * 12);
+    totalDuration.max = String(maxSeconds);
+    if (Number(totalDuration.value) > maxSeconds) {
+      totalDuration.value = String(maxSeconds);
+      setStatus(`الحد الأقصى الحالي هو ${maxSeconds} ثانية مع مدة ${sceneSeconds} ثانية للمشهد (12 مشهداً).`, true);
+    }
+  }
+
+  duration.addEventListener("change", syncDurationLimit);
+  totalDuration.addEventListener("change", syncDurationLimit);
+  syncDurationLimit();
+
   function getProject() {
     return {
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()),
