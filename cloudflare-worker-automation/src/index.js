@@ -479,11 +479,13 @@ async function buildVideoPlan(task, payload, env) {
 
     generatedTitle = String(generated.title || idea).slice(0, MAX_TITLE_LENGTH);
     const scenes = generated.scenes.slice(0, 20);
-    const sceneDuration = duration / scenes.length;
+    if (scenes.length !== sceneCount) {
+      throw new Error(`Workers AI generated ${scenes.length} scenes; expected ${sceneCount} scenes for ${duration}s at ${clipDuration}s per clip. Please retry the task.`);
+    }
 
     script = scenes.map((scene, index) => {
-      const startSeconds = Math.round(index * sceneDuration);
-      const endSeconds = Math.min(duration, Math.round((index + 1) * sceneDuration));
+      const startSeconds = index * clipDuration;
+      const endSeconds = Math.min(duration, (index + 1) * clipDuration);
       const narration = String(scene.narration || "").trim();
       const visual = String(scene.visual || scene.visual_prompt || "").trim();
 
