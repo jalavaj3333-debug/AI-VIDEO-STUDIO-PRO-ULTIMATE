@@ -1008,6 +1008,7 @@
           source.buffer = scene.audioBuffer;
           source.connect(stream.__audioDestination);
           source.start();
+          source.stop(audioContext.currentTime + duration / 1000);
         }
         const start = performance.now();
 
@@ -1067,7 +1068,10 @@
         })
       );
 
-      setProgress(100, 'اكتمل الفيديو. ملاحظة: الملف الحالي بدون صوت مدمج؛ الصوت متاح للمعاينة فقط. حمل الفيديو من الرابط.');
+      const hasAudio = usableScenes.some(scene => scene.audioFile);
+      setProgress(100, hasAudio
+        ? 'اكتمل الفيديو بالصوت المرفق للمشاهد. حمل الفيديو من الرابط.'
+        : 'اكتمل الفيديو بدون صوت مدمج. أرفق ملفات صوتية بالمشاهد قبل التصدير لإضافة التعليق الصوتي. حمل الفيديو من الرابط.');
 
     } catch (error) {
       console.error(error);
