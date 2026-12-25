@@ -172,7 +172,7 @@
       setStatus("محرر Text to Video غير متاح في هاد الصفحة.", true);
       return;
     }
-    target.value = currentScenes.length ? currentScenes.join("\\n\\n") : idea.value.trim();
+    target.value = currentScenes.length ? currentScenes.join("\n\n") : idea.value.trim();
     const videoRatio = $("videoRatio");
     const sceneDuration = $("sceneDuration");
     if (videoRatio) videoRatio.value = ratio.value;
