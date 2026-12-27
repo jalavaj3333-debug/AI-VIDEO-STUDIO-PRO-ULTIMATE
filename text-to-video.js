@@ -1105,10 +1105,13 @@
 
       stream = canvas.captureStream(30);
 
-      // دمج ملفات الصوت التي يرفقها المستخدم مع مسار الفيديو مجاناً عبر Web Audio.
+      // Mix scene narration and Audio Timeline tracks into the exported video.
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       const scenesWithAudio = usableScenes.map(scene => scene.audioFile || null);
-      if (scenesWithAudio.some(Boolean)) {
+      const timelineTracks = (window.getStudioAudioTracks?.() || []).filter(track =>
+        track?.file && !track.muted
+      );
+      if (scenesWithAudio.some(Boolean) || timelineTracks.length) {
         if (!AudioContextClass) {
           throw new Error('متصفحك لا يدعم دمج الصوت. جرّب Chrome حديثاً.');
         }
@@ -1123,6 +1126,10 @@
           if (!audioFile) continue;
           const arrayBuffer = await audioFile.arrayBuffer();
           usableScenes[i].audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+        }
+        for (const track of timelineTracks) {
+          const arrayBuffer = await track.file.arrayBuffer();
+          track.__exportBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
         }
         stream.__audioDestination = audioDestination;
       }
@@ -1171,6 +1178,35 @@
         }
         return Math.max(requested, narrationDuration);
       });
+
+      const videoDurationSeconds = exportDurations.reduce((sum, duration) => sum + duration / 1000, 0);
+      const audioStartAt = audioContext ? audioContext.currentTime + 0.12 : 0;
+      // Schedule timeline music/effects at their configured offsets, with volume and fades.
+      for (const track of timelineTracks) {
+        if (!track.__exportBuffer || !audioContext || !stream.__audioDestination) continue;
+        const offset = Math.max(0, Number(track.startTime) || 0);
+        if (offset >= videoDurationSeconds) continue;
+        const available = Math.min(track.__exportBuffer.duration, videoDurationSeconds - offset);
+        if (available <= 0) continue;
+        const source = audioContext.createBufferSource();
+        const gain = audioContext.createGain();
+        const volume = Math.max(0, Math.min(2, Number(track.volume) || 0));
+        const fadeIn = Math.min(available, Math.max(0, Number(track.fadeIn) || 0));
+        const fadeOut = Math.min(available, Math.max(0, Number(track.fadeOut) || 0));
+        const scheduledStart = audioStartAt + offset;
+        const scheduledEnd = scheduledStart + available;
+        source.buffer = track.__exportBuffer;
+        source.connect(gain);
+        gain.connect(stream.__audioDestination);
+        gain.gain.setValueAtTime(fadeIn > 0 ? 0 : volume, scheduledStart);
+        if (fadeIn > 0) gain.gain.linearRampToValueAtTime(volume, scheduledStart + fadeIn);
+        if (fadeOut > 0) {
+          const fadeOutStart = Math.max(scheduledStart + fadeIn, scheduledEnd - fadeOut);
+          gain.gain.setValueAtTime(volume, fadeOutStart);
+          gain.gain.linearRampToValueAtTime(0, scheduledEnd);
+        }
+        source.start(scheduledStart, 0, available);
+      }
 
       // Validate all narration durations before starting the recorder.
       recorder.start(500);
@@ -1247,10 +1283,11 @@
         })
       );
 
-      const hasAudio = usableScenes.some(scene => scene.audioFile);
-      setProgress(100, hasAudio
-        ? 'اكتمل الفيديو بالصوت المرفق للمشاهد. حمل الفيديو من الرابط.'
-        : 'اكتمل الفيديو بدون صوت مدمج. أرفق ملفات صوتية بالمشاهد قبل التصدير لإضافة التعليق الصوتي. حمل الفيديو من الرابط.');
+      const hasSceneAudio = usableScenes.some(scene => scene.audioFile);
+      const hasTimelineAudio = timelineTracks.length > 0;
+      setProgress(100, hasSceneAudio || hasTimelineAudio
+        ? 'اكتمل الفيديو بالصوت: التعليق الصوتي ومسارات Timeline حسب توقيتها ومستوى الصوت والتلاشي. حمل الفيديو من الرابط.'
+        : 'اكتمل الفيديو بدون صوت مدمج. أرفق تعليقاً بالمشاهد أو أضف مساراً صوتياً في Timeline قبل التصدير. حمل الفيديو من الرابط.');
 
     } catch (error) {
       console.error(error);
