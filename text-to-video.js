@@ -421,6 +421,31 @@
     ].join('\n');
   }
 
+  // Read the user's locally saved Darija voice phrases so they can be
+  // attached to individual scenes without uploading them again.
+  async function readSavedVoicePhrases() {
+    if (!window.indexedDB) throw new Error('التخزين المحلي غير مدعوم فهاد المتصفح.');
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('avs-voice-phrase-library', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('phrases')) {
+          request.result.createObjectStore('phrases', { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('تعذر فتح مكتبة الصوت.'));
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const request = db.transaction('phrases', 'readonly').objectStore('phrases').getAll();
+        request.onsuccess = () => resolve((request.result || []).filter(item => item?.blob && item?.text));
+        request.onerror = () => reject(request.error || new Error('تعذر قراءة المقاطع الصوتية.'));
+      });
+    } finally {
+      db.close();
+    }
+  }
+
   // -------------------------------------------------------
   // 4. DISPLAY SCENE CARDS
   // -------------------------------------------------------
@@ -467,6 +492,10 @@
           accept="audio/*"
           aria-label="الصوت الخاص بالمشهد ${index + 1}"
         >
+        <button type="button" class="scene-voice-phrase-btn">اختيار مقطع من مكتبة صوتي</button>
+        <select class="scene-voice-phrase-select" hidden aria-label="اختيار مقطع صوتي محفوظ">
+          <option value="">اختار جملة مسجلة...</option>
+        </select>
         <small class="scene-audio-status" aria-live="polite">مازال ما تزاد حتى ملف صوتي.</small>
 
         <div class="motion-prep" style="margin-top:12px">
@@ -499,9 +528,57 @@
       const input = card.querySelector('input[accept="image/*"]');
       const audioInput = card.querySelector('.scene-audio-input');
       const audioStatus = card.querySelector('.scene-audio-status');
+      const phraseButton = card.querySelector('.scene-voice-phrase-btn');
+      const phraseSelect = card.querySelector('.scene-voice-phrase-select');
       if (scene.audioFile && audioStatus) {
         audioStatus.textContent = 'الصوت مرفق: ' + scene.audioFile.name;
       }
+      phraseButton?.addEventListener('click', async () => {
+        phraseButton.disabled = true;
+        if (audioStatus) audioStatus.textContent = 'كنقلبو على المقاطع المحفوظة فهاد الجهاز...';
+        try {
+          const phrases = await readSavedVoicePhrases();
+          if (!phrases.length) {
+            if (audioStatus) audioStatus.textContent = 'مكتبة المقاطع فارغة. سجل جُملاً واحفظها أولاً في مكتبة صوتي.';
+            return;
+          }
+          phraseSelect.replaceChildren();
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = 'اختار جملة مسجلة...';
+          phraseSelect.appendChild(placeholder);
+          phrases.forEach(phrase => {
+            const option = document.createElement('option');
+            option.value = String(phrase.id);
+            option.textContent = phrase.text;
+            phraseSelect.appendChild(option);
+          });
+          phraseSelect.hidden = false;
+          if (audioStatus) audioStatus.textContent = 'اختار الجملة اللي بغيتي تربط بهاد المشهد.';
+        } catch (error) {
+          if (audioStatus) audioStatus.textContent = 'تعذر فتح مكتبة الصوت: ' + error.message;
+        } finally {
+          phraseButton.disabled = false;
+        }
+      });
+      phraseSelect?.addEventListener('change', async () => {
+        const selectedId = phraseSelect.value;
+        if (!selectedId) return;
+        try {
+          const phrases = await readSavedVoicePhrases();
+          const phrase = phrases.find(item => String(item.id) === selectedId);
+          if (!phrase) throw new Error('المقطع المختار ما بقاش موجود فالمكتبة.');
+          const extension = phrase.mimeType?.includes('mp4') ? 'm4a' : 'webm';
+          scene.audioFile = new File([phrase.blob], 'voice-phrase-scene-' + (index + 1) + '.' + extension, {
+            type: phrase.mimeType || phrase.blob.type || 'audio/webm',
+            lastModified: Number(phrase.createdAt) || Date.now()
+          });
+          if (audioStatus) audioStatus.textContent = 'تم ربط الجملة المحفوظة بالمشهد ' + (index + 1) + ': ' + phrase.text;
+          say('تم استيراد مقطع صوتي من مكتبتك للمشهد ' + (index + 1) + '.');
+        } catch (error) {
+          if (audioStatus) audioStatus.textContent = 'تعذر استعمال المقطع: ' + error.message;
+        }
+      });
       audioInput?.addEventListener('change', () => {
         const file = audioInput.files?.[0];
         if (!file) return;
