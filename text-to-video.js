@@ -1180,12 +1180,18 @@
       });
 
       const videoDurationSeconds = exportDurations.reduce((sum, duration) => sum + duration / 1000, 0);
+      const truncatedTimelineTracks = [];
       const audioStartAt = audioContext ? audioContext.currentTime + 0.12 : 0;
       // Schedule timeline music/effects at their configured offsets, with volume and fades.
       for (const track of timelineTracks) {
         if (!track.__exportBuffer || !audioContext || !stream.__audioDestination) continue;
         const offset = Math.max(0, Number(track.startTime) || 0);
-        if (offset >= videoDurationSeconds) continue;
+        const trackEnd = offset + track.__exportBuffer.duration;
+        if (offset >= videoDurationSeconds) {
+          truncatedTimelineTracks.push(track.file.name);
+          continue;
+        }
+        if (trackEnd > videoDurationSeconds) truncatedTimelineTracks.push(track.file.name);
         const available = Math.min(track.__exportBuffer.duration, videoDurationSeconds - offset);
         if (available <= 0) continue;
         const source = audioContext.createBufferSource();
@@ -1285,9 +1291,12 @@
 
       const hasSceneAudio = usableScenes.some(scene => scene.audioFile);
       const hasTimelineAudio = timelineTracks.length > 0;
-      setProgress(100, hasSceneAudio || hasTimelineAudio
+      const truncationNotice = truncatedTimelineTracks.length
+        ? ' تنبيه: تقطع جزء من ' + truncatedTimelineTracks.length + ' مسار/مسارات صوتية لأنها تتجاوز مدة الفيديو (' + truncatedTimelineTracks.slice(0, 3).join('، ') + (truncatedTimelineTracks.length > 3 ? '...' : '') + '). زِد مدة المشاهد أو قصّ المسارات إذا بغيتيها كاملة.'
+        : '';
+      setProgress(100, (hasSceneAudio || hasTimelineAudio
         ? 'اكتمل الفيديو بالصوت: التعليق الصوتي ومسارات Timeline حسب توقيتها ومستوى الصوت والتلاشي. حمل الفيديو من الرابط.'
-        : 'اكتمل الفيديو بدون صوت مدمج. أرفق تعليقاً بالمشاهد أو أضف مساراً صوتياً في Timeline قبل التصدير. حمل الفيديو من الرابط.');
+        : 'اكتمل الفيديو بدون صوت مدمج. أرفق تعليقاً بالمشاهد أو أضف مساراً صوتياً في Timeline قبل التصدير. حمل الفيديو من الرابط.') + truncationNotice);
 
     } catch (error) {
       console.error(error);
