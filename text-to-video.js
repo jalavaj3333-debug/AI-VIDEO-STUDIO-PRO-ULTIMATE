@@ -511,7 +511,7 @@
           return;
         }
         scene.audioFile = file;
-        if (audioStatus) audioStatus.textContent = 'تم إرفاق الصوت: ' + file.name;
+        if (audioStatus) audioStatus.textContent = 'تم إرفاق الصوت: ' + file.name + ' — مدة المشهد غادي تتكيف تلقائياً مع مدة التعليق عند التصدير.';
         say('تم إرفاق التعليق الصوتي بالمشهد ' + (index + 1) + '.');
       });
       const speakButton = document.createElement('button');
@@ -1085,16 +1085,31 @@
       recorder.start(500);
 
       const fallbackDuration = Math.max(2, Math.min(20, Number($('sceneDuration')?.value) || 5)) * 1000;
+      const maxAudioSceneDurationMs = 120000;
+      const exportDurations = usableScenes.map((scene, index) => {
+        const requested = Math.max(2, Math.min(20, Number(scene.durationSeconds) || fallbackDuration / 1000)) * 1000;
+        const narrationDuration = scene.audioBuffer
+          ? Math.ceil(scene.audioBuffer.duration * 1000) + 300
+          : 0;
+        if (narrationDuration > maxAudioSceneDurationMs) {
+          throw new Error('التعليق الصوتي للمشهد ' + (index + 1) + ' أطول من دقيقتين. قصّ الملف أو قسمه على أكثر من مشهد حتى ما نضيعوش الصوت.');
+        }
+        return Math.max(requested, narrationDuration);
+      });
 
       for (let i = 0; i < usableScenes.length; i++) {
         const scene = usableScenes[i];
-        const duration = Math.max(2, Math.min(20, Number(scene.durationSeconds) || fallbackDuration / 1000)) * 1000;
+        const duration = exportDurations[i];
         if (scene.audioBuffer && audioContext && stream.__audioDestination) {
           const source = audioContext.createBufferSource();
           source.buffer = scene.audioBuffer;
           source.connect(stream.__audioDestination);
+          // Let the complete narration play naturally; never stop it at the
+          // manually selected scene duration. The scene duration is extended above.
           source.start();
-          source.stop(audioContext.currentTime + duration / 1000);
+        }
+        if (scene.audioBuffer && duration > Math.max(2, Math.min(20, Number(scene.durationSeconds) || fallbackDuration / 1000)) * 1000) {
+          say('تم تمديد المشهد ' + (i + 1) + ' تلقائياً حتى يكمل التعليق الصوتي.');
         }
         const start = performance.now();
 
