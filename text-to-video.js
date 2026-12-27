@@ -1159,8 +1159,6 @@
           reject(new Error('تعذر تسجيل الفيديو.'));
       });
 
-      recorder.start(500);
-
       const fallbackDuration = Math.max(2, Math.min(20, Number($('sceneDuration')?.value) || 5)) * 1000;
       const maxAudioSceneDurationMs = 120000;
       const exportDurations = usableScenes.map((scene, index) => {
@@ -1173,6 +1171,9 @@
         }
         return Math.max(requested, narrationDuration);
       });
+
+      // Validate all narration durations before starting the recorder.
+      recorder.start(500);
 
       for (let i = 0; i < usableScenes.length; i++) {
         const scene = usableScenes[i];
